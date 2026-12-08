@@ -1,5 +1,7 @@
 "use client";
 
+import { suiteFetch as fetch } from "@/lib/suite-url";
+
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { InboxConversation } from "@/components/inbox-conversation";
@@ -25,9 +27,10 @@ import { cn } from "@/lib/utils";
 function InboxInner() {
   const { data, loading, error, refresh } = usePlatform();
   const searchParams = useSearchParams();
-  const [entityId, setEntityId] = useState(
+  const [selectedEntity, setEntityId] = useState(
     searchParams.get("entity") || searchParams.get("brandId") || "abstract",
   );
+  const entityId = data?.currentUser?.workspace?.entityId || selectedEntity;
   const leadIdFilter = searchParams.get("leadId") || "";
   const [openReply, setOpenReply] = useState<string | null>(null);
   useEffect(() => {

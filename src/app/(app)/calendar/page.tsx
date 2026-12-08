@@ -1,4 +1,6 @@
 "use client";
+
+import { suiteFetch as fetch } from "@/lib/suite-url";
 import { platformAudienceCatalog } from "@/lib/manual-packages";
 
 

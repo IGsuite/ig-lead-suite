@@ -1,5 +1,7 @@
 "use client";
 
+import { suiteFetch as fetch } from "@/lib/suite-url";
+
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";

@@ -1,5 +1,7 @@
 "use client";
 
+import { suiteFetch as fetch } from "@/lib/suite-url";
+
 import { useState } from "react";
 import { ABSTRACT_PRIVACY_URL, SMS_DISCLOSURE, SMS_DISCLOSURE_VERSION } from "@/lib/sms-consent";
 import { Button } from "@/components/ui/button";

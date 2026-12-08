@@ -1,5 +1,6 @@
 import { requireApiSession } from "@/lib/api-auth";
 import { NextResponse } from "next/server";
+import { workspaceLead } from "@/lib/workspace-data";
 import { canAccessEntity } from "@/lib/acl";
 import { getSession } from "@/lib/auth";
 import { getData } from "@/lib/store";
@@ -21,6 +22,9 @@ export async function GET(
   if (!lead) {
     return NextResponse.json({ error: "Lead not found" }, { status: 404 });
   }
+
+  const entityId = session?.workspace?.entityId;
+  if (entityId && !lead.offeredEntityIds.includes(entityId) && lead.convertedEntityId !== entityId && !data.replies.some(r=>r.leadId===id) && !data.sendEvents?.some(e=>e.leadId===id)) return NextResponse.json({error:"Lead not found"},{status:404});
 
   const replies = data.replies.filter((r) => {
     if (r.leadId !== lead.id) return false;
@@ -62,7 +66,7 @@ export async function GET(
     });
 
   return NextResponse.json({
-    lead,
+    lead: entityId ? workspaceLead(lead,entityId) : lead,
     replies,
     sendEvents,
     campaigns: campaignsTouched,

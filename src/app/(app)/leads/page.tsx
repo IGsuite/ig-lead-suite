@@ -1,4 +1,6 @@
 "use client";
+
+import { suiteFetch as fetch, suiteUrl } from "@/lib/suite-url";
 import {ManualLeadPackages} from "@/components/manual-lead-packages";
 import {listManualPackages,manualPackageSource} from "@/lib/manual-packages";
 import { uploadFileToApi } from "@/lib/upload-client";
@@ -52,6 +54,7 @@ export default function LeadsPage() {
   const [importRevision,setImportRevision] = useState(0);
   async function refresh(){await Promise.all([refreshPlatform(),directory.refresh()]);}
 
+  const companyOnly = !!data?.currentUser?.workspace?.entityId;
   const groups = directory.data?.groups || [];
   const verifyStats = directory.data?.stats || {unverified:0,valid:0,invalid:0,suppressed:0};
   const filtered = directory.data?.leads || data?.leads || [];
@@ -155,11 +158,11 @@ export default function LeadsPage() {
   return (
     <div>
       <PageHeader
-        title="Leads"
-        description="Shared pool for every entity. Upload once, verify contacts, then Autopilot rotates offers through each portal — never mixing brands. Click a lead for the full history page."
+        title={companyOnly ? "Company leads" : "Shared leads"}
+        description={companyOnly ? "Contacts with recorded activity for this company. Shared lead imports are managed by the owner." : "Shared pool for every entity. Upload once, verify contacts, then Autopilot rotates offers through each portal — never mixing brands. Click a lead for the full history page."}
       />
 
-      <section className="mb-5 rounded-xl border border-[color:var(--ink-border)] bg-[color:var(--panel)] p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-medium">Manual lead packages</h2><p className="mt-1 text-sm text-[color:var(--ink-muted)]">Keep each hand-picked audience in its own folder. Select its package under campaign audience sources.</p></div><Button variant="outline" onClick={openAddLead}>Add one or multiple contacts</Button></div><div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant={packageFilter==="all"?"default":"outline"} onClick={()=>setPackageFilter("all")}>All leads</Button>{packages.map(p=><div key={p.id} className="flex items-center gap-2 rounded-md border border-[color:var(--ink-border)] p-1"><Button size="sm" variant={packageFilter===manualPackageSource(p.id)?"default":"outline"} onClick={()=>{setPackageFilter(manualPackageSource(p.id));setGroupFilter("all");setVerifyFilter("all");setQuery("");}}>{p.name} ({p.count}) · {p.id.slice(0,8)}</Button><Link className="px-2 text-xs underline" href={`/campaigns/new?brandId=abstract&channel=email&source=${encodeURIComponent(manualPackageSource(p.id))}`}>Use in campaign</Link></div>)}</div></section>
+      {!companyOnly && <><section className="mb-5 rounded-xl border border-[color:var(--ink-border)] bg-[color:var(--panel)] p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-medium">Manual lead packages</h2><p className="mt-1 text-sm text-[color:var(--ink-muted)]">Keep each hand-picked audience in its own folder. Select its package under campaign audience sources.</p></div><Button variant="outline" onClick={openAddLead}>Add one or multiple contacts</Button></div><div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant={packageFilter==="all"?"default":"outline"} onClick={()=>setPackageFilter("all")}>All leads</Button>{packages.map(p=><div key={p.id} className="flex items-center gap-2 rounded-md border border-[color:var(--ink-border)] p-1"><Button size="sm" variant={packageFilter===manualPackageSource(p.id)?"default":"outline"} onClick={()=>{setPackageFilter(manualPackageSource(p.id));setGroupFilter("all");setVerifyFilter("all");setQuery("");}}>{p.name} ({p.count}) · {p.id.slice(0,8)}</Button><Link className="px-2 text-xs underline" href={`/campaigns/new?brandId=abstract&channel=email&source=${encodeURIComponent(manualPackageSource(p.id))}`}>Use in campaign</Link></div>)}</div></section>
 
       <p className="mb-4 rounded-xl border border-[color:var(--ink-border)] bg-[color:var(--panel)] px-4 py-3 text-sm text-[color:var(--ink-soft)] animate-rise">
         <strong className="text-[color:var(--ink)]">Global opt-out</strong>{" "}
@@ -241,7 +244,7 @@ export default function LeadsPage() {
         <p className="text-xs text-[color:var(--ink-muted)] md:col-span-2 xl:col-span-6">
           <strong className="text-[color:var(--ink)]">What matters:</strong>{" "}
           CSV imports support up to <strong>1,000,000 rows / 200 MB</strong> per file with background processing and resumable checkpoints. Excel (.xlsx / .xls, first sheet) supports up to 20 MB and 5 million cells; export larger workbooks as CSV. Headers auto-map email, phone, names, and business name; extra fields are ignored. A contact with a usable email stays available for email even if its phone is invalid. Records with no usable channel appear under Junk. Local format checks do not prove deliverability or SMS consent.{" "}
-          <a className="underline underline-offset-2" href="/sample-leads.csv">
+          <a className="underline underline-offset-2" href={suiteUrl("/sample-leads.csv")}>
             Download sample CSV
           </a>
           . Or use <strong>Add lead</strong> for a single contact.
@@ -249,13 +252,13 @@ export default function LeadsPage() {
       </form>
 
       <LeadImportProgress revision={importRevision} onChange={directory.refresh}/>
-      <ManualLeadPackages open={addOpen} onOpenChange={setAddOpen} leads={filtered} packageCatalog={packages} onSaved={refresh}/>
+      <ManualLeadPackages open={addOpen} onOpenChange={setAddOpen} leads={filtered} packageCatalog={packages} onSaved={refresh}/></>}
 
 
 
       <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5 animate-rise-delay-1">
         <div className="rounded-2xl border border-[color:var(--ink-border)] bg-[color:var(--panel)] p-4">
-          <div className="text-xs text-[color:var(--ink-muted)]">In pool</div>
+          <div className="text-xs text-[color:var(--ink-muted)]">{companyOnly ? "Company contacts" : "In pool"}</div>
           <div className="mt-1 text-2xl font-[family-name:var(--font-display)]">
             {compactNumber(totalLeads)}
           </div>
@@ -340,7 +343,7 @@ export default function LeadsPage() {
           <Button
             type="button"
             variant="outline"
-            disabled={verifying}
+            disabled={verifying || companyOnly}
             onClick={() => void onVerify(true)}
           >
             {verifying ? "Verifying…" : "Check unverified on page"}
@@ -348,7 +351,7 @@ export default function LeadsPage() {
           <Button
             type="button"
             variant="outline"
-            disabled={verifying}
+            disabled={verifying || companyOnly}
             onClick={() => void onVerify(false)}
           >
             Re-check this page

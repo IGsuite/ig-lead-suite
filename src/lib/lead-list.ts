@@ -3,7 +3,7 @@ import { getPrisma } from "@/lib/db";
 import { mapLead } from "@/lib/mappers";
 import type { Lead as DbLead } from "@/generated/prisma/client";
 
-export type LeadListInput = { query?: string; group?: string; source?: string; folder?: string; cursor?: string };
+export type LeadListInput = { query?: string; group?: string; source?: string; folder?: string; cursor?: string; entityId?: string };
 const presentEmail = Prisma.sql`NULLIF(btrim("email"),'') IS NOT NULL`;
 const presentPhone = Prisma.sql`NULLIF(btrim("phone"),'') IS NOT NULL`;
 const ready = Prisma.sql`((${presentEmail} AND "emailStatus"='valid') OR (${presentPhone} AND "phoneStatus"='valid'))`;
@@ -11,7 +11,8 @@ const review = Prisma.sql`((${presentEmail} AND "emailStatus" IN ('unverified','
 
 export async function listLeads(input: LeadListInput) {
   const db = getPrisma();
-  const clauses: Prisma.Sql[] = [Prisma.sql`TRUE`];
+  const scope = input.entityId ? Prisma.sql`(${input.entityId}=ANY("offeredEntityIds") OR "convertedEntityId"=${input.entityId} OR EXISTS(SELECT 1 FROM "Reply" r WHERE r."leadId"="Lead".id AND r."brandId"=${input.entityId}) OR EXISTS(SELECT 1 FROM "LeadSendEvent" e WHERE e."leadId"="Lead".id AND e."entityId"=${input.entityId}))` : Prisma.sql`TRUE`;
+  const clauses: Prisma.Sql[] = [scope];
   if (input.query?.trim()) {
     const q = `%${input.query.trim().slice(0,200).replace(/[\\%_]/g, "\\$&")}%`;
     clauses.push(Prisma.sql`concat_ws(' ',"firstName","lastName","businessName","email","phone","source","groupName") ILIKE ${q}`);
@@ -38,9 +39,9 @@ export async function listLeads(input: LeadListInput) {
       count(*) FILTER(WHERE NOT "optedOut" AND ${ready}) AS valid,
       count(*) FILTER(WHERE NOT "optedOut" AND NOT ${ready} AND ${review}) AS unverified,
       count(*) FILTER(WHERE NOT "optedOut" AND NOT ${ready} AND NOT ${review}) AS invalid,
-      count(*) FILTER(WHERE "optedOut") AS suppressed FROM "Lead"`),
-    db.$queryRaw<{groupName:string}[]>`SELECT DISTINCT "groupName" FROM "Lead" ORDER BY "groupName" LIMIT 2000`,
-    db.$queryRaw<{id:string;name:string;count:bigint}[]>`SELECT p->>'id' AS id,p->>'name' AS name,count(*) FROM "Lead", jsonb_array_elements("manualPackages") AS p GROUP BY p->>'id',p->>'name' ORDER BY name LIMIT 1000`,
+      count(*) FILTER(WHERE "optedOut") AS suppressed FROM "Lead" WHERE ${scope}`),
+    db.$queryRaw<{groupName:string}[]>(Prisma.sql`SELECT DISTINCT "groupName" FROM "Lead" WHERE ${scope} ORDER BY "groupName" LIMIT 2000`),
+    db.$queryRaw<{id:string;name:string;count:bigint}[]>(Prisma.sql`SELECT p->>'id' AS id,p->>'name' AS name,count(*) FROM "Lead", jsonb_array_elements("manualPackages") AS p WHERE ${scope} GROUP BY p->>'id',p->>'name' ORDER BY name LIMIT 1000`),
   ]);
   const page = rows.slice(0,100), last = page.at(-1);
   return { leads: page.map(mapLead), total: Number(stats[0].total), filteredCount: Number(count[0].count),

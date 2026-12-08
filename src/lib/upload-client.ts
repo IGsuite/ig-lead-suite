@@ -1,4 +1,5 @@
 "use client";
+import { suiteFetch as fetch, suiteUrl } from "@/lib/suite-url";
 import { upload } from "@vercel/blob/client";
 /** Preserve existing forms and visuals; only the transport changes for hosted uploads. */
 export async function uploadFileToApi(endpoint: string, form: FormData) {
@@ -10,7 +11,7 @@ export async function uploadFileToApi(endpoint: string, form: FormData) {
   if (!(file instanceof File)) throw new Error("Choose a file");
   const name = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
   const bulk = endpoint === "/api/leads/imports";
-  const blob = await upload(`${config.prefix}${bulk ? "lead-imports/" : ""}${crypto.randomUUID()}/${name}`, file, { access: "private", handleUploadUrl: "/api/uploads/token", multipart: file.size > 8 * 1024 * 1024 });
+  const blob = await upload(`${config.prefix}${bulk ? "lead-imports/" : ""}${crypto.randomUUID()}/${name}`, file, { access: "private", handleUploadUrl: suiteUrl("/api/uploads/token"), multipart: file.size > 8 * 1024 * 1024 });
   const fields = Object.fromEntries([...form.entries()].filter(([key]) => key !== "file"));
   return fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId: crypto.randomUUID(), blobPath: blob.pathname, filename: file.name, mimeType: file.type, fields }) });
 }

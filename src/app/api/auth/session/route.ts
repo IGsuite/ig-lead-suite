@@ -8,6 +8,8 @@ import {
 } from "@/lib/users-store";
 
 export async function GET() {
+  const workspace = await getSession();
+  if (workspace?.workspace) return NextResponse.json({authRequired: true, user: workspace}, {headers: {"Cache-Control": "no-store"}});
   await ensureDefaultAdmin();
   const session = await getSession();
   const user = session ? await getUserById(session.userId) : null;
