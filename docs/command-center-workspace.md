@@ -2,6 +2,8 @@
 
 The integration serves this existing UI beneath `/marketing/workspace` through Command Center's authenticated proxy. Use a separate build, leaving the standalone deployment and provider callbacks unchanged.
 
+The workspace opens as a full page on Command Center's own origin instead of an iframe, so hosted Preview frame restrictions cannot block the nested application. In integration builds the header includes a link to `/#marketing` to return to Command Center Marketing and choose another company. Native standalone builds do not show this link. Existing security headers and authentication remain unchanged.
+
 Integration build settings:
 
 ```dotenv
