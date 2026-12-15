@@ -11,6 +11,7 @@ const SESSION_COOKIE = "sd_session";
  * Webhooks (Telnyx / Smartlead) MUST stay here — providers cannot log in.
  */
 const PUBLIC_PATHS = [
+  "/api/release",
   // Approved campaign artwork must load in email clients without a CRM session.
   // Keep exact file paths; uploaded files and other CRM assets stay private.
   "/email-assets/abstract/heloc-business-v3.png",

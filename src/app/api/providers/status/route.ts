@@ -1,3 +1,4 @@
+import {MARKETING_RELEASE} from "@/lib/marketing-release";
 import { sendingEntityEnabled, sendingChannelEnabled } from "@/lib/dispatch-scheduler";
 import { requireApiSession } from "@/lib/api-auth";
 import { NextResponse } from "next/server";
@@ -49,6 +50,7 @@ export async function GET() {
     databaseScopeId = createHash("sha256").update(dbUrl.hostname.replace("-pooler.", ".") + dbUrl.pathname).digest("hex").slice(0, 16);
   } catch { /* Local JSON storage has no database scope. */ }
   return NextResponse.json({
+    release:MARKETING_RELEASE,
     databaseScopeId,
     neon: isNeonConfigured() ? "live" : "local",
     telnyx: isTelnyxConfigured() ? "live" : "mock",

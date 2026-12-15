@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiSession } from "@/lib/api-auth";
 import { getSession } from "@/lib/auth";
-import { canAccessEntity } from "@/lib/acl";
+import { canAccessEntity, isAdminSession } from "@/lib/acl";
 import { getData, isNeonConfigured } from "@/lib/store";
 import { getPrisma } from "@/lib/db";
 import { setupCatalog, setupStatuses, type SetupStatus } from "@/lib/company-setup";
@@ -32,6 +32,6 @@ export async function GET(request: Request) {
     { id: "database", title: "Shared CRM database", state: isNeonConfigured() ? "active" : "inactive", detail: isNeonConfigured() ? "Live database connected. This does not activate any company's marketing accounts." : "Local storage is in use." },
     { id: "webhooks", title: "Shared webhook security", state: process.env.PUBLIC_APP_URL && process.env.TELNYX_PUBLIC_KEY && process.env.EMAIL_WEBHOOK_SECRET ? "active" : "pending", detail: "Checks the shared endpoint and verification configuration. Provider routing and successful deliveries must be confirmed separately for each company." },
   ];
-  const result: CompanyGoLive = { companies, company: { id: brand.id, name: brand.name, domain: brand.domain, website: brand.websiteUrl }, messaging: [...email, ...sms], connections, infrastructure, checkedAt: new Date().toISOString() };
+  const result: CompanyGoLive = { ownerSetupAllowed:session?.workspace?.owner===true||isAdminSession(session), companies, company: { id: brand.id, name: brand.name, domain: brand.domain, website: brand.websiteUrl }, messaging: [...email, ...sms], connections, infrastructure, checkedAt: new Date().toISOString() };
   return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
 }
