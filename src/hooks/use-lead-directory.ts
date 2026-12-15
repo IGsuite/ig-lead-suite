@@ -1,4 +1,6 @@
 "use client";
+
+import { suiteFetch as fetch } from "@/lib/suite-url";
 import { useEffect, useState, useCallback } from "react";
 import type { Lead } from "@/lib/types";
 export type LeadDirectory = { leads: Lead[]; total: number; filteredCount: number; nextCursor: string | null;

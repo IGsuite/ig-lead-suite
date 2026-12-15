@@ -1,5 +1,7 @@
 "use client";
 
+import { suiteFetch as fetch } from "@/lib/suite-url";
+
 import Link from "next/link";
 import { platformSourceOptions, platformAudienceCatalog } from "@/lib/manual-packages";
 import { ProgramSelect } from "@/components/program-select";
@@ -43,9 +45,10 @@ function CampaignsInner() {
   const [channel, setChannel] = useState<CampaignChannel>(
     initialChannel === "email" ? "email" : "sms",
   );
-  const [entityId, setEntityId] = useState(
+  const [selectedEntity, setEntityId] = useState(
     searchParams.get("brandId") || searchParams.get("entity") || "abstract",
   );
+  const entityId = data?.currentUser?.workspace?.entityId || selectedEntity;
 
   const [programs,setPrograms] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<CampaignStatusFilter>("all");

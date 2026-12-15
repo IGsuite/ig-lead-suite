@@ -1,5 +1,6 @@
 import { isAuthRequired, type SessionPayload } from "@/lib/auth";
 import type { PlatformData } from "@/lib/types";
+import { scopeWorkspaceData } from "@/lib/workspace-data";
 
 /**
  * Entity access control.
@@ -53,6 +54,7 @@ export function scopePlatformData(
   data: PlatformData,
   session: SessionPayload | null,
 ): PlatformData & { currentUser?: SessionPayload | null } {
+  if (session?.workspace) return { ...scopeWorkspaceData(data, session), currentUser: session };
   const allowed = allowedEntityIdsFor(
     session,
     data.brands.map((b) => b.id),

@@ -18,6 +18,10 @@ export async function ensureSeeded(): Promise<void> {
   const settings = await prisma.platformSettings.findUnique({
     where: { id: "default" },
   });
+  if (process.env.COMMAND_CENTER_ONLY === "true") {
+    if (!settings || settings.version !== STORE_VERSION) throw new Error("The existing Lead Suite database must be initialized at the integration's supported version. Automatic seeding and version updates are disabled here.");
+    return;
+  }
   if (settings && settings.version === STORE_VERSION) return;
 
   // Never wipe live entity data on a STORE_VERSION bump — that loop destroys the CRM.
@@ -61,6 +65,7 @@ export async function ensureSeeded(): Promise<void> {
 }
 
 export async function replaceWithSeed(): Promise<PlatformData> {
+  if (process.env.COMMAND_CENTER_ONLY === "true") throw new Error("Demo data replacement is disabled in the Command Center integration.");
   const prisma = getPrisma();
   const seed = await materializeSeedAdAssets(createSeedData());
 

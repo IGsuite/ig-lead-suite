@@ -1,5 +1,7 @@
 "use client";
 
+import { suiteFetch as fetch } from "@/lib/suite-url";
+
 import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, RefreshCw } from "lucide-react";
 import { toast } from "sonner";

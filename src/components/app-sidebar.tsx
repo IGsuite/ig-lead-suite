@@ -1,5 +1,7 @@
 "use client";
 
+import { suiteFetch as fetch } from "@/lib/suite-url";
+
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -49,13 +51,16 @@ export function AppSidebar() {
   const pathname = useClientPathname();
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
   const [sessionRole, setSessionRole] = useState<string | null>(null);
+  const [workspaceEntity, setWorkspaceEntity] = useState<string | null | undefined>(undefined);
+  const embedded = !!process.env.NEXT_PUBLIC_WORKSPACE_BASE;
 
   useEffect(() => {
     void fetch("/api/auth/session", { cache: "no-store" })
       .then((r) => r.json())
-      .then((json: { user?: { email?: string; role?:string } | null }) => {
+      .then((json: { user?: { email?: string; role?:string; workspace?:{entityId:string|null} } | null }) => {
         setSessionEmail(json.user?.email || null);
         setSessionRole(json.user?.role || null);
+        setWorkspaceEntity(json.user?.workspace?.entityId);
       })
       .catch(() => undefined);
   }, [pathname]);
@@ -78,7 +83,11 @@ export function AppSidebar() {
         </Link>
       </div>
       <nav className="flex flex-1 flex-col gap-1 p-3">
-        {nav.filter(item=>sessionRole!=="setup"||["/alerts","/company-setup"].includes(item.href)).map((item) => {
+        {nav.filter(item=>{
+          if(embedded && ["/users","/settings","/company-setup"].includes(item.href))return false;
+          if(embedded && workspaceEntity !== null && ["/autopilot","/opt-outs"].includes(item.href))return false;
+          return sessionRole!=="setup"||["/alerts","/company-setup"].includes(item.href);
+        }).map((item) => {
           const active =
             pathname === item.href || pathname.startsWith(`${item.href}/`);
           const Icon = item.icon;
@@ -94,7 +103,7 @@ export function AppSidebar() {
               )}
             >
               <Icon className="size-4 shrink-0" />
-              {item.label}
+              {embedded && item.href === "/leads" ? (workspaceEntity === null ? "Shared leads" : "Company leads") : item.label}
             </Link>
           );
         })}
@@ -105,13 +114,13 @@ export function AppSidebar() {
             <div className="truncate text-[color:var(--ink-soft)]">
               {sessionEmail}
             </div>
-            <button
+            {!embedded && <button
               type="button"
               onClick={() => void logout()}
               className="flex items-center gap-2 text-[color:var(--ink-soft)] hover:text-[color:var(--ink)]"
             >
               <LogOut className="size-3.5" /> Sign out
-            </button>
+            </button>}
           </div>
         ) : (
           <Link

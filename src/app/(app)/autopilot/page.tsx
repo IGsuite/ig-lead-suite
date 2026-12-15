@@ -1,5 +1,7 @@
 "use client";
 
+import { suiteFetch as fetch } from "@/lib/suite-url";
+
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";

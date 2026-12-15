@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { decodeSession, isAuthRequired } from "@/lib/auth";
+import { CONTEXT_HEADER, WORKSPACE_BASE, verifyWorkspaceGrant, workspaceRequestAllowed } from "@/lib/command-center-contract";
 
 /** Verify signatures before routing; handlers also verify account status. */
 const SESSION_COOKIE = "sd_session";
@@ -10,6 +11,7 @@ const SESSION_COOKIE = "sd_session";
  * Webhooks (Telnyx / Smartlead) MUST stay here — providers cannot log in.
  */
 const PUBLIC_PATHS = [
+  "/api/release",
   // Approved campaign artwork must load in email clients without a CRM session.
   // Keep exact file paths; uploaded files and other CRM assets stay private.
   "/email-assets/abstract/heloc-business-v3.png",
@@ -50,6 +52,13 @@ function isPublic(pathname: string): boolean {
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const context = request.headers.get(CONTEXT_HEADER);
+  if (process.env.COMMAND_CENTER_ONLY === "true" || context) {
+    const path = pathname.startsWith(WORKSPACE_BASE + "/") ? pathname.slice(WORKSPACE_BASE.length) : pathname;
+    const grant = verifyWorkspaceGrant(context, process.env.LEAD_SUITE_WORKSPACE_KEY, {method: request.method, path});
+    if (!grant || !workspaceRequestAllowed(grant, path, request.method)) return NextResponse.json({error: "Command Center workspace access required"}, {status: 403});
+    return NextResponse.next();
+  }
   if (isPublic(pathname)) return NextResponse.next();
 
   if (isAuthRequired() && !decodeSession(request.cookies.get(SESSION_COOKIE)?.value)) {

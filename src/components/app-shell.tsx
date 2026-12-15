@@ -51,7 +51,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </SheetContent>
           </Sheet>
         </header>
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8"><div className="mb-4 flex items-center justify-end gap-3"><ThemePreference /><SeoAlertBanner /></div>{children}</main>
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8"><div className="mb-4 flex flex-wrap items-center justify-end gap-3">{process.env.NEXT_PUBLIC_WORKSPACE_BASE&&<a href="/#marketing" className="mr-auto rounded-lg border border-[color:var(--ink-border)] px-3 py-2 text-sm text-[color:var(--ink-soft)] hover:bg-[color:var(--panel-hover)]">← Command Center Marketing · Switch company</a>}<ThemePreference /><SeoAlertBanner /></div>{children}</main>
       </div>
     </div>
   );

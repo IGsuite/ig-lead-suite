@@ -6,6 +6,7 @@ import { getData, getStorageMode, resetData } from "@/lib/store";
 import { ensureDefaultAdmin } from "@/lib/users-store";
 import { isAdminSession } from "@/lib/acl";
 import { attachLeadSummary } from "@/lib/lead-summary";
+import { attachWorkspaceLeadSummary } from "@/lib/workspace-lead-summary";
 
 export async function GET(request: Request) {
   const unauthorized = await requireApiSession();
@@ -14,9 +15,11 @@ export async function GET(request: Request) {
     await ensureDefaultAdmin();
     const session = await getSession();
     let data = await getData(getStorageMode() === "neon" ? { leadLimit: 0 } : undefined);
-    if (getStorageMode() === "neon") data = await attachLeadSummary(data);
+    if (getStorageMode() === "neon" && !session?.workspace?.entityId) data = await attachLeadSummary(data);
     if (getStorageMode() === "neon" && new URL(request.url).searchParams.get("leads") === "none") data.leads = [];
-    const scoped = scopePlatformData(data, session);
+    let scoped = scopePlatformData(data, session);
+    if (getStorageMode() === "neon" && session?.workspace?.entityId) scoped = await attachWorkspaceLeadSummary(scoped,session.workspace.entityId);
+    if (new URL(request.url).searchParams.get("leads") === "none") scoped.leads=[];
     return NextResponse.json({
       ...scoped,
       storageMode: getStorageMode(),

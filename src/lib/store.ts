@@ -1,4 +1,5 @@
-import { isProductionDeploy } from "@/lib/auth";
+import { getSession, isProductionDeploy } from "@/lib/auth";
+import { scopeWorkspaceData } from "@/lib/workspace-data";
 import { isNeonConfigured } from "@/lib/db";
 import {
   isLeadEligibleForEntity,
@@ -46,7 +47,13 @@ export function getStorageMode(): "neon" | "local" {
 }
 
 export async function getData(options?: { leadLimit?: number }): Promise<PlatformData> {
-  return isNeonConfigured() ? neonStore.getData(options) : backend().getData();
+  const data = await (isNeonConfigured() ? neonStore.getData(options) : backend().getData());
+  if (process.env.COMMAND_CENTER_ONLY === "true") {
+    const session = await getSession();
+    if (!session?.workspace) throw new Error("Command Center workspace access required");
+    return scopeWorkspaceData(data, session);
+  }
+  return data;
 }
 
 export async function resetData(): Promise<PlatformData> {

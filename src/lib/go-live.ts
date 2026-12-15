@@ -27,6 +27,7 @@ export function setupReadiness(status?: string): ReadinessState {
 }
 
 export type CompanyGoLive = {
+  ownerSetupAllowed?: boolean;
   companies: Array<{ id: string; name: string }>;
   company: { id: string; name: string; domain: string; website: string };
   messaging: ReadinessCheck[];

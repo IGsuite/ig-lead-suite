@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { CONTEXT_HEADER, verifyWorkspaceGrant, workspaceSession } from "@/lib/command-center-contract";
 import type { AppUser, AppUserPublic, UserRole } from "@/lib/types";
 
 export const SESSION_COOKIE = "sd_session";
@@ -11,6 +12,7 @@ export type SessionPayload = {
   role: UserRole;
   allowedEntityIds: string[];
   exp: number;
+  workspace?: { owner: boolean; canWrite: boolean; entityId: string | null };
 };
 
 function authSecret(): string {
@@ -39,6 +41,7 @@ export function isProductionDeploy(): boolean {
  * - Local → open for demos (unless AUTH_REQUIRED=true)
  */
 export function isAuthRequired(): boolean {
+  if (process.env.COMMAND_CENTER_ONLY === "true") return true;
   if (isProductionDeploy()) return true;
   const v = process.env.AUTH_REQUIRED?.trim().toLowerCase();
   if (v === "0" || v === "false" || v === "no") return false;
@@ -125,6 +128,11 @@ export function toPublicUser(user: AppUser): AppUserPublic {
 }
 
 export async function getSession(): Promise<SessionPayload | null> {
+  const context = (await headers()).get(CONTEXT_HEADER);
+  if (context || process.env.COMMAND_CENTER_ONLY === "true") {
+    const grant = verifyWorkspaceGrant(context, process.env.LEAD_SUITE_WORKSPACE_KEY);
+    return grant ? workspaceSession(grant) : null;
+  }
   const jar = await cookies();
   const session = decodeSession(jar.get(SESSION_COOKIE)?.value);
   if (!session) return null;

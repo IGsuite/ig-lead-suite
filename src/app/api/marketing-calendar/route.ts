@@ -21,20 +21,21 @@ export async function GET(request: Request) {
     db.marketingCalendarEntry.findMany({where:{brandId:{in:brandIds},date:{startsWith:month+"-"}},orderBy:[{date:"asc"},{startTime:"asc"}]}),
     db.platformSettings.findUniqueOrThrow({where:{id:"default"}}),
   ]);
-  return NextResponse.json({entries,enabled:settings.calendarEnabled,canManage:isAdminSession(session),
+  return NextResponse.json({entries,enabled:settings.calendarEnabled,canManage:isAdminSession(session)||session?.workspace?.canWrite===true,canEnable:isAdminSession(session),
     readiness:{email:sendingEnabled() && brandIds.some(sendingEntityEnabled) && sendingChannelEnabled("email"),sms:sendingEnabled() && brandIds.some(sendingEntityEnabled) && sendingChannelEnabled("sms")}});
 }
 
 export async function POST(request: Request) {
   const unauthorized = await requireApiSession(); if (unauthorized) return unauthorized;
   const session = await getSession();
-  if (!isAdminSession(session)) return NextResponse.json({error:"Admin only"},{status:403});
+  if (!isAdminSession(session) && !session?.workspace?.canWrite) return NextResponse.json({error:"Work access required"},{status:403});
   if (request.headers.get("origin") !== new URL(request.url).origin) return NextResponse.json({error:"Origin not allowed"},{status:403});
   if (Number(request.headers.get("content-length") || 0) > 16000) return NextResponse.json({error:"Request too large"},{status:413});
   try {
     const body = await request.json();
     const db = getPrisma();
     if (body.action === "enable" || body.action === "disable") {
+      if (!isAdminSession(session)) return NextResponse.json({error:"Only the owner can change global calendar sending"},{status:403});
       const enabled = body.action === "enable";
       if (enabled) {
         if (!sendingEnabled()) throw new Error("Sending is paused");
@@ -53,9 +54,12 @@ export async function POST(request: Request) {
     }
     if (body.action === "approve" || body.action === "pause") {
       if (!Array.isArray(body.ids) || body.ids.length < 1 || body.ids.length > 366 || body.ids.some((id:unknown)=>typeof id !== "string")) throw new Error("Select 1–366 calendar entries");
+      const selected = await db.marketingCalendarEntry.findMany({where:{id:{in:body.ids}},select:{id:true,brandId:true}});
+      if (selected.length !== new Set(body.ids).size || selected.some(row=>!canAccessEntity(session,row.brandId))) return NextResponse.json({error:"Selected calendar entries are outside this company"},{status:403});
       return NextResponse.json(await changeCalendarEntries([...new Set<string>(body.ids)],body.action));
     }
     const parsed = calendarInput.parse(body);
+    if (!canAccessEntity(session,parsed.brandId)) return NextResponse.json({error:"Company access required"},{status:403});
     await getData({ leadLimit: 0 }); // Existing store performs first-time initialization when needed.
     const entries = await saveCalendarDrafts(parsed);
     return NextResponse.json({entries},{status:201});

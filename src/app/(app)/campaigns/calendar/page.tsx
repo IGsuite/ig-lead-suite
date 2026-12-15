@@ -1,4 +1,6 @@
 "use client";
+
+import { suiteFetch as fetch } from "@/lib/suite-url";
 import { platformAudienceCatalog } from "@/lib/manual-packages";
 
 
@@ -19,11 +21,12 @@ import type { CalendarEntry } from "@/lib/marketing-calendar";
 const field = "w-full rounded-md border border-[color:var(--ink-border)] bg-[color:var(--panel)] p-2 text-sm";
 const panel = "rounded-2xl border border-[color:var(--ink-border)] bg-[color:var(--panel)] p-5";
 const weekdays = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-type CalendarState = {entries:CalendarEntry[]; enabled:boolean; canManage:boolean; readiness:{email:boolean;sms:boolean}};
+type CalendarState = {entries:CalendarEntry[]; enabled:boolean; canManage:boolean; canEnable?:boolean; readiness:{email:boolean;sms:boolean}};
 function CalendarInner() {
   const {data,loading,error,refresh} = usePlatform();
   const params = useSearchParams();
-  const [brandId,setBrandId] = useState(params.get("brandId") || "abstract");
+  const [selectedEntity,setBrandId] = useState(params.get("brandId") || "abstract");
+  const brandId=data?.currentUser?.workspace?.entityId || selectedEntity;
   const [month,setMonth] = useState(()=>/^\d{4}-(0[1-9]|1[0-2])$/.test(params.get("month")||"") ? params.get("month")! : new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"}).slice(0,7));
   const [calendar,setCalendar] = useState<CalendarState | null>(null);
   const [calendarError,setCalendarError] = useState("");
@@ -88,9 +91,9 @@ function CalendarInner() {
         <Button variant="outline" disabled={busy || !selected.length} onClick={()=>{if(!calendar.enabled || window.confirm("Calendar sending is ON. Approving due entries can start sending now. Approve selected days?")) void act({action:"approve",ids:selected});}}>Approve selected days ({selected.length})</Button>
         <Button variant="outline" disabled={busy || !selected.length} onClick={()=>void act({action:"pause",ids:selected})}>Pause selected days</Button>
         <Button variant="outline" disabled={busy || !entries.length} onClick={()=>setSelected(draftIds)}>Select editable days this month</Button>
-        <Button disabled={busy || !calendar} variant={calendar.enabled ? "destructive":"default"} onClick={()=>{
+        {calendar.canEnable !== false && <Button disabled={busy || !calendar} variant={calendar.enabled ? "destructive":"default"} onClick={()=>{
           if (calendar.enabled || window.confirm("Enable approved calendar entries across all companies? Due entries can start sending now. Generic Autopilot rotation will turn off.")) void act({action:calendar.enabled ? "disable":"enable"});
-        }}>{calendar.enabled ? "Turn calendar off":"Enable approved calendar"}</Button>
+        }}>{calendar.enabled ? "Turn calendar off":"Enable approved calendar"}</Button>}
       </div>:null}
     </div>
     {calendarError ? <ErrorPanel message={calendarError} onRetry={()=>void load()} />:null}

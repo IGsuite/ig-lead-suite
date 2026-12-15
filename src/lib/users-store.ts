@@ -92,6 +92,8 @@ function mapDbUser(row: {
  * Env is the source of truth for the bootstrap admin identity.
  */
 export async function ensureDefaultAdmin(): Promise<void> {
+  // The bridge authenticates through Command Center; never create or synchronize native accounts.
+  if (process.env.COMMAND_CENTER_ONLY === "true") return;
   const password = resolveBootstrapAdminPassword();
   if (!password) {
     console.warn(

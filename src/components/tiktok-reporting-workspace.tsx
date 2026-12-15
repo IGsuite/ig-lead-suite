@@ -1,4 +1,6 @@
 "use client";
+
+import { suiteFetch as fetch } from "@/lib/suite-url";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";

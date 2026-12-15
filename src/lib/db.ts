@@ -58,7 +58,7 @@ export function getPrisma(): PrismaClient {
     new Pool({
       connectionString: process.env.DATABASE_URL,
       ssl: { rejectUnauthorized: true },
-      max: 10,
+      max: /^[1-9]$|^10$/.test(process.env.DATABASE_POOL_MAX || "") ? Number(process.env.DATABASE_POOL_MAX) : 10,
     });
   globalForPrisma.pgPool = pool;
 

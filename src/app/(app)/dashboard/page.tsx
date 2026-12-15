@@ -30,6 +30,7 @@ export default function DashboardPage() {
   if (error || !data)
     return <ErrorPanel message={error || "Unknown error"} onRetry={refresh} />;
 
+  const companyOnly = !!data.currentUser?.workspace?.entityId;
   const fresh = data.leadSummary?.fresh ?? data.leads.filter(
     (l) => !l.optedOut && l.offeredEntityIds.length === 0,
   ).length;
@@ -61,8 +62,8 @@ export default function DashboardPage() {
   return (
     <div>
       <PageHeader
-        title="Multi-entity command desk"
-        description="Upload leads once, verify contacts, then Autopilot rotates them through Abstract, Ahava, Take More, Venture, and TYH. Each entity keeps its own campaigns and reports — nothing mixes."
+        title={companyOnly ? `${data.brands[0]?.name || "Company"} · Marketing` : "Multi-entity command desk"}
+        description={companyOnly ? "Campaigns, replies and contacts recorded for this company." : "Upload leads once, verify contacts, then Autopilot rotates them through Abstract, Ahava, Take More, Venture, and TYH. Each entity keeps its own campaigns and reports — nothing mixes."}
         actions={
           <>
             <Link
@@ -92,7 +93,7 @@ export default function DashboardPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 animate-rise">
         <MetricCard
-          label="Shared lead pool"
+          label={companyOnly ? "Company contacts" : "Shared lead pool"}
           value={compactNumber(data.leadSummary?.total ?? data.leads.length)}
           hint={`${compactNumber(fresh)} never offered · ${compactNumber(optedOut)} suppressed`}
         />
@@ -125,7 +126,7 @@ export default function DashboardPage() {
         <div className="mb-3 flex items-center justify-between gap-3">
           <div>
             <h2 className="font-[family-name:var(--font-display)] text-2xl">
-              Pool performance
+              {companyOnly ? "Company performance" : "Pool performance"}
             </h2>
             <p className="text-sm text-[color:var(--ink-muted)]">
               SMS and email scorecards stay separate — reply, interested,
@@ -198,7 +199,7 @@ export default function DashboardPage() {
             { href: "/autopilot", label: "Autopilot" },
             { href: "/brands", label: "Entities" },
             { href: "/setup", label: "Go live" },
-          ].map((item) => (
+          ].filter(item=>!companyOnly||item.href!=="/autopilot").map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -261,7 +262,7 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-[color:var(--ink-border)] bg-[color:var(--panel)] p-5">
+        {!companyOnly && <section className="rounded-2xl border border-[color:var(--ink-border)] bg-[color:var(--panel)] p-5">
           <h2 className="font-[family-name:var(--font-display)] text-2xl">
             How the pool works
           </h2>
@@ -285,7 +286,7 @@ export default function DashboardPage() {
             Active campaigns: {compactNumber(activeCampaigns.length)}. Mode:{" "}
             {data.rotation.mode.replace("_", " ")}.
           </p>
-        </section>
+        </section>}
       </div>
 
       <section className="mt-6 rounded-2xl border border-[color:var(--ink-border)] bg-[color:var(--panel)] p-5 animate-rise-delay-2">
