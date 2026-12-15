@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 const nav = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/alerts", label: "Alerts & Tasks", icon: Bell },
+  { href: "/alerts/applications", label: "Applications", icon: ClipboardList },
   { href: "/inbox", label: "Inbox", icon: Inbox },
   { href: "/leads", label: "Leads", icon: Users },
   { href: "/campaigns", label: "Campaigns", icon: Megaphone },
@@ -84,12 +85,13 @@ export function AppSidebar() {
       </div>
       <nav className="flex flex-1 flex-col gap-1 p-3">
         {nav.filter(item=>{
+          if(item.href === "/alerts/applications" && embedded && workspaceEntity !== null && workspaceEntity !== "abstract")return false;
           if(embedded && ["/users","/settings","/company-setup"].includes(item.href))return false;
           if(embedded && workspaceEntity !== null && ["/autopilot","/opt-outs"].includes(item.href))return false;
           return sessionRole!=="setup"||["/alerts","/company-setup"].includes(item.href);
         }).map((item) => {
           const active =
-            pathname === item.href || pathname.startsWith(`${item.href}/`);
+            pathname === item.href || (item.href !== "/alerts" && pathname.startsWith(`${item.href}/`));
           const Icon = item.icon;
           return (
             <Link
