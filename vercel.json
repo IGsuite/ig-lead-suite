@@ -2,32 +2,5 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "buildCommand": "npm run build",
-  "crons": [
-    {
-      "path": "/api/cron/connections",
-      "schedule": "*/15 * * * *"
-    },
-    {
-      "path": "/api/cron/dispatch",
-      "schedule": "* * * * *"
-    }
-  ],
-  "functions": {
-    "src/app/api/queues/dispatch/route.ts": {
-      "experimentalTriggers": [
-        {
-          "type": "queue/v2beta",
-          "topic": "campaign-dispatch"
-        }
-      ]
-    },
-    "src/app/api/queues/lead-imports/route.ts": {
-      "experimentalTriggers": [
-        {
-          "type": "queue/v2beta",
-          "topic": "lead-imports"
-        }
-      ]
-    }
-  }
+  "crons": []
 }
