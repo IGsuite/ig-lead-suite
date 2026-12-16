@@ -15,7 +15,7 @@ export async function processConsolidationBatch(jobId:string,environment:string)
  return getPrisma().$transaction(async tx=>{
   await tx.$queryRaw`SELECT pg_advisory_xact_lock(720261021::bigint)::text`;
   const job=await tx.leadImportJob.findUniqueOrThrow({where:{id:jobId}});
-  if(job.environment!==environment||job.status!=='completed')return false;
+  if(job.environment!==environment||!['completed','failed'].includes(job.status))return false;
   const progress=consolidationProgress(job.consolidation);
   if(progress.status==='completed')return false;
   const reviews=await tx.leadDuplicateReview.findMany({where:{jobId,status:'pending',...(progress.cursor?{id:{gt:progress.cursor}}:{})},orderBy:{id:'asc'},take:50});

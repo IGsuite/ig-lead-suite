@@ -1,4 +1,4 @@
-import { processConsolidationBatch } from "@/lib/lead-consolidation";
+import { processConsolidationBatch, consolidationProgress } from "@/lib/lead-consolidation";
 import { randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
 import { get, head, put, del } from "@vercel/blob";
@@ -73,7 +73,7 @@ async function prepareCsv(job: Awaited<ReturnType<typeof createBulkImport>>) {
 export async function processBulkImport(id: string) {
   const db = getPrisma();
   let job = await db.leadImportJob.findUniqueOrThrow({ where: { id } });
-  if(job.environment===importEnvironment() && job.status==='completed') {
+  if(job.environment===importEnvironment() && (job.status==='completed'||(job.status==='failed'&&['queued','processing'].includes(consolidationProgress(job.consolidation).status||'')))) {
     if(await processConsolidationBatch(id,importEnvironment()))await wakeImport(id,job.offset,true);
     return;
   }
@@ -211,6 +211,7 @@ export async function commitImportChunk(job: ImportJob, rows: ImportRow[], heade
       rowCount: { increment: rows.length }, importedCount: { increment: inserts.length }, duplicateCount: { increment: duplicates }, reviewCount: { increment: reviewCount },
     } });
     await tx.leadImportJob.update({ where: { id: job.id }, data: {
+      ...(reviewCount?{consolidation:{...consolidationProgress(current.consolidation),status:'queued',cursor:''}}:{}),
       offset: nextOffset, headers, status: completed ? "completed" : "processing", error: null,
       rowCount: { increment: rows.length }, importedCount: { increment: inserts.length }, duplicateCount: { increment: duplicates }, reviewCount: { increment: reviewCount },
       skippedCount: { increment: skipped }, suppressedCount: { increment: suppressed },

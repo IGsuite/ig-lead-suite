@@ -1,6 +1,6 @@
 # Business consolidation
 
-Completed bulk imports use the existing signed `lead-imports` queue to consolidate clear pending matches in transactions of 50. The owner can use **Combine clear matches** to process earlier uploads or resume an interrupted queue. A persisted per-job cursor and the shared import advisory lock make retries idempotent. A completed scan can be explicitly restarted; unresolved rows are retained.
+Completed bulk imports use the existing signed `lead-imports` queue to consolidate clear pending matches in transactions of 50. The owner can use **Combine clear matches** to process earlier uploads (including saved batches from failed imports) or resume an interrupted queue. Consolidating a failed import never restarts its file upload. A persisted per-job cursor and the shared import advisory lock make retries idempotent. A completed scan can be explicitly restarted; unresolved rows are retained.
 
 One unique existing target is required. A matching valid EIN, normalized exact business name (at least four characters), or shared contact with compatible business details can establish a match. Conflicting EINs, conflicting addresses without an EIN match, different known business names without an EIN match, multiple existing candidates, and merely similar names/addresses remain pending. If an existing record lacks an EIN and pending uploads propose different EINs, all such proposals stay pending.
 
