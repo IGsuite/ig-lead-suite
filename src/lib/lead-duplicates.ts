@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { emailKey, phoneKey } from "@/lib/bulk-csv";
-export type BusinessIdentity = { id?: string; email?: string | null; phone?: string | null; firstName?: string | null; lastName?: string | null; businessName?: string | null; ein?: string | null; businessAddress?: string | null; postalCode?: string | null };
+export type BusinessIdentity = { id?: string; additionalContacts?: unknown; email?: string | null; phone?: string | null; firstName?: string | null; lastName?: string | null; businessName?: string | null; ein?: string | null; businessAddress?: string | null; postalCode?: string | null };
 export const einKey = (v?: string | null) => { const n=(v||"").replace(/\D/g,""); return n.length===9 && !/^0+$/.test(n) ? n : ""; };
 export const businessKey = (v?: string | null) => (v||"").toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\b(llc|inc|incorporated|corp|corporation|ltd|limited)\b/g," ").replace(/ +/g," ").trim();
 export function addressBlock(a?: string | null, zip?: string | null) { const n=a?.trim().match(/^\d+/)?.[0], z=zip?.match(/^\d{5}/)?.[0];return n&&z?`${n}:${z}`:""; }
@@ -22,4 +22,28 @@ export function duplicateReasons(row:BusinessIdentity, old:BusinessIdentity):str
 export function contactConflicts(row:BusinessIdentity, old:BusinessIdentity) {
  const fields:[string,string,string][]=[['EIN',einKey(row.ein),einKey(old.ein)],['business name',businessKey(row.businessName),businessKey(old.businessName)],['address',addressKey(row.businessAddress),addressKey(old.businessAddress)],['contact name',businessKey([row.firstName,row.lastName].filter(Boolean).join(' ')),businessKey([old.firstName,old.lastName].filter(Boolean).join(' '))]];
  return fields.filter(([,a,b])=>a&&b&&a!==b).map(([name])=>'Shared email/phone with different '+name);
+}
+
+export function readAdditionalContacts(value: unknown): {emails:string[];phones:string[]} {
+ const v=value && typeof value==='object' ? value as Record<string,unknown> : {};
+ const strings=(a:unknown)=>Array.isArray(a)?a.filter((s):s is string=>typeof s==='string'):[];
+ return {emails:strings(v.emails),phones:strings(v.phones)};
+}
+/** An EIN contradiction always wins. Similar names/addresses alone never prove identity. */
+export function consolidationTarget(incoming:BusinessIdentity,candidates:BusinessIdentity[]) {
+ const unique=[...new Map(candidates.map(c=>[c.id,c])).values()];
+ if(unique.length!==1)return null;
+ const old=unique[0],a=einKey(incoming.ein),b=einKey(old.ein);
+ if(a&&b&&a!==b)return null;
+ if(a&&a===b)return old;
+ const name=businessKey(incoming.businessName),oldName=businessKey(old.businessName);
+ const address=addressKey(incoming.businessAddress),oldAddress=addressKey(old.businessAddress);
+ if(address&&oldAddress&&address!==oldAddress)return null;
+ if(incoming.postalCode&&old.postalCode&&incoming.postalCode.slice(0,5)!==old.postalCode.slice(0,5))return null;
+ if(name&&oldName&&name!==oldName)return null;
+ const extra=readAdditionalContacts(old.additionalContacts);
+ const sharedEmail=emailKey(incoming.email)&&[emailKey(old.email),...extra.emails].includes(emailKey(incoming.email));
+ const sharedPhone=phoneKey(incoming.phone)&&[phoneKey(old.phone),...extra.phones].includes(phoneKey(incoming.phone));
+ const exactName=name.length>=4&&!['unknown','no name','none','test'].includes(name)&&name===oldName;
+ return sharedEmail||sharedPhone||exactName ? old : null;
 }

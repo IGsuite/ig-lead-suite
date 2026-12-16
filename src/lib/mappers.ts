@@ -1,3 +1,4 @@
+import { readAdditionalContacts } from "@/lib/lead-duplicates";
 import { normalizeRotation } from "@/lib/autopilot";
 import { readManualPackages } from "@/lib/manual-packages";
 import { readSmsConsents } from "@/lib/sms-consent";
@@ -67,6 +68,7 @@ type EntityRow = {
 };
 
 type LeadRow = {
+  additionalContacts?: unknown;
   manualPackages?: unknown;
   id: string;
   email: string | null;
@@ -125,6 +127,7 @@ export function mapEntity(row: EntityRow): Brand {
 
 export function mapLead(row: LeadRow): Lead {
   return {
+    additionalContacts: readAdditionalContacts(row.additionalContacts),
     manualPackages: readManualPackages(row.manualPackages),
     id: row.id,
     email: row.email ?? undefined,

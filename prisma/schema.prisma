@@ -184,6 +184,7 @@ model Lead {
   firstName         String?
   lastName          String?
   /// Company / DBA / merchant name from vendor CSVs
+  additionalContacts Json @default("{\"emails\":[],\"phones\":[]}")
   businessName      String?
   ein               String?
   businessAddress   String?
@@ -292,6 +293,7 @@ model LeadImportJob {
   costCents Int
   status String @default("queued")
   offset Int @default(0)
+  consolidation Json @default("{}")
   headers Json @default("[]")
   rowCount Int @default(0)
   importedCount Int @default(0)
@@ -676,6 +678,7 @@ model DeliveryReceipt {
 /// Incoming possible duplicates are held outside the sendable lead pool until owner review.
 model LeadDuplicateReview {
   id String @id
+  mergeAudit Json?
   fingerprint String @unique
   jobId String
   incoming Json

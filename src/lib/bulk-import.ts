@@ -1,3 +1,4 @@
+import { processConsolidationBatch, consolidationProgress } from "@/lib/lead-consolidation";
 import { randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
 import { get, head, put, del } from "@vercel/blob";
@@ -10,7 +11,7 @@ import { verifyContact } from "@/lib/verify";
 import { BULK_MAX_BYTES, BULK_MAX_ROWS, BULK_READ_BYTES, BULK_EXCEL_MAX_BYTES, csvRecords, csvHeaders, emailKey, phoneKey } from "@/lib/bulk-csv";
 
 import { businessCandidates, candidateIndex, holdDuplicate } from "@/lib/lead-duplicate-store";
-import { einKey, identityFingerprint, contactConflicts, type BusinessIdentity } from "@/lib/lead-duplicates";
+import { einKey, identityFingerprint, readAdditionalContacts, contactConflicts, type BusinessIdentity } from "@/lib/lead-duplicates";
 
 export const IMPORT_TOPIC = "lead-imports";
 export function importEnvironment() { return process.env.VERCEL_ENV || "local"; }
@@ -72,6 +73,10 @@ async function prepareCsv(job: Awaited<ReturnType<typeof createBulkImport>>) {
 export async function processBulkImport(id: string) {
   const db = getPrisma();
   let job = await db.leadImportJob.findUniqueOrThrow({ where: { id } });
+  if(job.environment===importEnvironment() && (job.status==='completed'||(job.status==='failed'&&['queued','processing'].includes(consolidationProgress(job.consolidation).status||'')))) {
+    if(await processConsolidationBatch(id,importEnvironment()))await wakeImport(id,job.offset,true);
+    return;
+  }
   // A deployment must never consume a different environment's import.
   if (job.environment !== importEnvironment() || job.status === "completed" || job.status === "cancelled" || job.status === "failed") return;
   try {
@@ -109,6 +114,7 @@ export async function processBulkImport(id: string) {
   const current = await db.leadImportJob.findUniqueOrThrow({ where: { id } });
   if (current.status === "completed") {
     await del([...new Set([current.blobPath, current.csvPath!])]).catch(() => undefined);
+    await wakeImport(current.id,current.offset,true);
   } else if (current.status === "processing" || current.status === "queued") {
     await wakeImport(current.id, current.offset);
   }
@@ -128,15 +134,18 @@ export async function commitImportChunk(job: ImportJob, rows: ImportRow[], heade
     const emails = [...new Set(checked.filter(r=>r.checks.emailStatus!=="invalid").map(r => emailKey(r.row.email)).filter(Boolean))];
     const phones = [...new Set(checked.filter(r=>r.checks.phoneStatus!=="invalid").map(r => phoneKey(r.row.phone)).filter(Boolean))];
     const existing = await tx.$queryRaw<BusinessIdentity[]>(Prisma.sql`
-      SELECT "id","email","phone","firstName","lastName","businessName",ein,"businessAddress","postalCode" FROM "Lead" WHERE
+      SELECT "id","email","phone","firstName","lastName","businessName",ein,"businessAddress","postalCode","additionalContacts" FROM "Lead" WHERE
       lead_email_key("email") IN (${Prisma.join(emails.length ? emails : [""])}) OR
-      lead_phone_key("phone") IN (${Prisma.join(phones.length ? phones : [""])})`);
+      lead_phone_key("phone") IN (${Prisma.join(phones.length ? phones : [""])}) OR
+      ("additionalContacts"->'emails') ?| ARRAY[${Prisma.join(emails.length?emails:[''])}]::text[] OR
+      ("additionalContacts"->'phones') ?| ARRAY[${Prisma.join(phones.length?phones:[''])}]::text[]`);
     const suppressions = await tx.$queryRaw<{ contact: string }[]>(Prisma.sql`
       SELECT "contact" FROM "OptOut" WHERE
       lead_email_key("contact") IN (${Prisma.join(emails.length ? emails : [""])}) OR
       lead_phone_key("contact") IN (${Prisma.join(phones.length ? phones : [""])})`);
     const byEmail = new Map(existing.filter(l => l.email).map(l => [emailKey(l.email), l]));
     const byPhone = new Map(existing.filter(l => l.phone).map(l => [phoneKey(l.phone), l]));
+    for(const lead of existing){const extra=readAdditionalContacts(lead.additionalContacts);for(const e of extra.emails)byEmail.set(e,lead);for(const p of extra.phones)byPhone.set(p,lead);}
     const optedEmails = new Set(suppressions.map(o => emailKey(o.contact)));
     const optedPhones = new Set(suppressions.map(o => phoneKey(o.contact)));
     const businessMatches = candidateIndex(await businessCandidates(tx, rows));
@@ -151,6 +160,8 @@ export async function commitImportChunk(job: ImportJob, rows: ImportRow[], heade
       const old = oldEmail || oldPhone;
       if (old) {
         const conflicts = contactConflicts(row, old);
+        if(e && e!==emailKey(old.email) && !readAdditionalContacts(old.additionalContacts).emails.includes(e))conflicts.push('Additional email for this business');
+        if(p && p!==phoneKey(old.phone) && !readAdditionalContacts(old.additionalContacts).phones.includes(p))conflicts.push('Additional phone for this business');
         if (einKey(row.ein) && !einKey(old.ein)) conflicts.push('Existing contact is missing the incoming EIN');
         if (row.businessAddress?.trim() && !old.businessAddress?.trim()) conflicts.push('Existing contact is missing the incoming address');
         const splitIdentity = oldEmail && oldPhone && oldEmail.id !== oldPhone.id;
@@ -200,6 +211,7 @@ export async function commitImportChunk(job: ImportJob, rows: ImportRow[], heade
       rowCount: { increment: rows.length }, importedCount: { increment: inserts.length }, duplicateCount: { increment: duplicates }, reviewCount: { increment: reviewCount },
     } });
     await tx.leadImportJob.update({ where: { id: job.id }, data: {
+      ...(reviewCount?{consolidation:{...consolidationProgress(current.consolidation),status:'queued',cursor:''}}:{}),
       offset: nextOffset, headers, status: completed ? "completed" : "processing", error: null,
       rowCount: { increment: rows.length }, importedCount: { increment: inserts.length }, duplicateCount: { increment: duplicates }, reviewCount: { increment: reviewCount },
       skippedCount: { increment: skipped }, suppressedCount: { increment: suppressed },
