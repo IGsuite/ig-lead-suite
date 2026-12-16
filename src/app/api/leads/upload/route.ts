@@ -48,9 +48,12 @@ function parseCsvText(text: string): ParsedLeadTable {
   };
 }
 
+import { isNeonConfigured } from "@/lib/db";
+
 export async function POST(request: Request) {
   const unauthorized = await requireApiSession();
   if (unauthorized) return unauthorized;
+  if (isNeonConfigured()) return NextResponse.json({error:"Use the Shared Leads background importer for duplicate review before contacts enter the pool.",code:"use_background_import"},{status:409});
   try {
     const reference = request.headers.get("content-type")?.includes("application/json") ? (await request.clone().json()).blobPath : undefined;
     const form = await formWithUploadedFile(request, MAX_FILE_BYTES);

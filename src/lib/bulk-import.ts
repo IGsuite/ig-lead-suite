@@ -9,6 +9,9 @@ import { mapCsvRow, isExcelUpload } from "@/lib/lead-csv";
 import { verifyContact } from "@/lib/verify";
 import { BULK_MAX_BYTES, BULK_MAX_ROWS, BULK_READ_BYTES, BULK_EXCEL_MAX_BYTES, csvRecords, csvHeaders, emailKey, phoneKey } from "@/lib/bulk-csv";
 
+import { businessCandidates, candidateIndex, holdDuplicate } from "@/lib/lead-duplicate-store";
+import { einKey, identityFingerprint, contactConflicts, type BusinessIdentity } from "@/lib/lead-duplicates";
+
 export const IMPORT_TOPIC = "lead-imports";
 export function importEnvironment() { return process.env.VERCEL_ENV || "local"; }
 
@@ -124,8 +127,8 @@ export async function commitImportChunk(job: ImportJob, rows: ImportRow[], heade
     const checked = rows.map(row => ({row,checks:verifyContact(row)}));
     const emails = [...new Set(checked.filter(r=>r.checks.emailStatus!=="invalid").map(r => emailKey(r.row.email)).filter(Boolean))];
     const phones = [...new Set(checked.filter(r=>r.checks.phoneStatus!=="invalid").map(r => phoneKey(r.row.phone)).filter(Boolean))];
-    const existing = await tx.$queryRaw<{ id: string; email: string | null; phone: string | null }[]>(Prisma.sql`
-      SELECT "id","email","phone" FROM "Lead" WHERE
+    const existing = await tx.$queryRaw<BusinessIdentity[]>(Prisma.sql`
+      SELECT "id","email","phone","firstName","lastName","businessName",ein,"businessAddress","postalCode" FROM "Lead" WHERE
       lead_email_key("email") IN (${Prisma.join(emails.length ? emails : [""])}) OR
       lead_phone_key("phone") IN (${Prisma.join(phones.length ? phones : [""])})`);
     const suppressions = await tx.$queryRaw<{ contact: string }[]>(Prisma.sql`
@@ -136,7 +139,8 @@ export async function commitImportChunk(job: ImportJob, rows: ImportRow[], heade
     const byPhone = new Map(existing.filter(l => l.phone).map(l => [phoneKey(l.phone), l]));
     const optedEmails = new Set(suppressions.map(o => emailKey(o.contact)));
     const optedPhones = new Set(suppressions.map(o => phoneKey(o.contact)));
-    let duplicates = 0, skipped = 0, suppressed = 0;
+    const businessMatches = candidateIndex(await businessCandidates(tx, rows));
+    let duplicates = 0, skipped = 0, suppressed = 0, reviewCount = 0;
     const inserts: Prisma.LeadCreateManyInput[] = [];
     const members = new Set<string>();
     for (let index = 0; index < rows.length; index++) {
@@ -146,8 +150,16 @@ export async function commitImportChunk(job: ImportJob, rows: ImportRow[], heade
       const oldEmail = e ? byEmail.get(e) : undefined, oldPhone = p ? byPhone.get(p) : undefined;
       const old = oldEmail || oldPhone;
       if (old) {
+        const conflicts = contactConflicts(row, old);
+        const splitIdentity = oldEmail && oldPhone && oldEmail.id !== oldPhone.id;
+        if (conflicts.length || splitIdentity) {
+          const matches = [oldEmail, oldPhone].filter((v): v is BusinessIdentity => Boolean(v)).map(v=>({old:v,reasons:conflicts.length?conflicts:['Email and phone match different existing leads']}));
+          const held = await holdDuplicate(tx, job.id, {...row, optedOut: Boolean((e && optedEmails.has(e)) || (p && optedPhones.has(p)))}, matches);
+          if (held) reviewCount++; else duplicates++;
+          continue;
+        }
         duplicates++;
-        members.add(old.id);
+        members.add(old.id!);
         // Never merge two established identities or overwrite a contact/suppression.
         // Complementary contact enrichment is handled separately after review.
         continue;
@@ -155,11 +167,21 @@ export async function commitImportChunk(job: ImportJob, rows: ImportRow[], heade
       const leadId = `${job.id}-${job.rowCount + index}`;
       const optedOut = Boolean((e && optedEmails.has(e)) || (p && optedPhones.has(p)));
       if (optedOut) suppressed++;
-      inserts.push({ id: leadId, email: row.email || null, phone: row.phone || null,
-        firstName: row.firstName?.slice(0,100), lastName: row.lastName?.slice(0,100), businessName: row.businessName?.slice(0,200),
+      const incoming = { id: leadId, email: row.email || null, phone: row.phone || null,
+        firstName: row.firstName?.slice(0,100), lastName: row.lastName?.slice(0,100), businessName: row.businessName?.slice(0,200), ein: einKey(row.ein) || null, businessAddress: row.businessAddress?.slice(0,500), postalCode: row.postalCode?.slice(0,20),
         source: job.source, groupName: job.groupName, purchaseDate: job.purchaseDate, costCents: 0,
-        status: "available", optedOut, offeredEntityIds: [], ...checks, verifiedAt: new Date(), uploadBatchId: job.id });
-      const identity = { id: leadId, email: row.email || null, phone: row.phone || null };
+        status: "available", optedOut, offeredEntityIds: [], ...checks, verifiedAt: new Date(), uploadBatchId: job.id };
+      const matches = businessMatches.find(incoming);
+      const exact = matches.find(m=>identityFingerprint(m.old)===identityFingerprint(incoming));
+      if (exact) { duplicates++; members.add(exact.old.id!); continue; }
+      if (matches.length) {
+        const held = await holdDuplicate(tx, job.id, incoming, matches);
+        if (held) reviewCount++; else duplicates++;
+        continue;
+      }
+      inserts.push(incoming);
+      businessMatches.add(incoming);
+      const identity = incoming;
       if (e) byEmail.set(e, identity);
       if (p) byPhone.set(p, identity);
       members.add(leadId);
@@ -173,11 +195,11 @@ export async function commitImportChunk(job: ImportJob, rows: ImportRow[], heade
     const completed = nextOffset === job.csvBytes;
     if(completed && job.costCents)await tx.lead.updateMany({where:{uploadBatchId:job.id},data:{costCents:Math.round(job.costCents/Math.max(1,current.rowCount+rows.length))}});
     await tx.uploadBatch.update({ where: { id: job.id }, data: {
-      rowCount: { increment: rows.length }, importedCount: { increment: inserts.length }, duplicateCount: { increment: duplicates },
+      rowCount: { increment: rows.length }, importedCount: { increment: inserts.length }, duplicateCount: { increment: duplicates }, reviewCount: { increment: reviewCount },
     } });
     await tx.leadImportJob.update({ where: { id: job.id }, data: {
       offset: nextOffset, headers, status: completed ? "completed" : "processing", error: null,
-      rowCount: { increment: rows.length }, importedCount: { increment: inserts.length }, duplicateCount: { increment: duplicates },
+      rowCount: { increment: rows.length }, importedCount: { increment: inserts.length }, duplicateCount: { increment: duplicates }, reviewCount: { increment: reviewCount },
       skippedCount: { increment: skipped }, suppressedCount: { increment: suppressed },
     } });
     if (completed) await tx.providerSpend.upsert({ where: { source: job.source }, create: {

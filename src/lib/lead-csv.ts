@@ -189,6 +189,9 @@ export type MappedLeadRow = {
   firstName?: string;
   lastName?: string;
   businessName?: string;
+  ein?: string;
+  businessAddress?: string;
+  postalCode?: string;
   /** From CSV when present; form values usually override at batch level. */
   source?: string;
   groupName?: string;
@@ -214,13 +217,16 @@ export function mapCsvRow(row: Record<string, string>): MappedLeadRow {
     firstName,
     lastName,
     businessName: pickFrom(cols, BUSINESS_NAME_ALIASES),
+    ein: pickFrom(cols, ["ein", "ein_number", "tax_id", "tax_id_number", "federal_tax_id", "employer_identification_number"]),
+    businessAddress: pickFrom(cols, ["business_address", "street_address", "address", "address_1", "address1", "street"]),
+    postalCode: pickFrom(cols, ["postal_code", "zip_code", "zipcode", "zip", "postal"]),
     source: pickFrom(cols, SOURCE_ALIASES),
     groupName: pickFrom(cols, GROUP_ALIASES),
   };
 }
 
 export const HEADER_ALIAS_HELP =
-  "Use columns like email, phone, first_name, last_name, business_name/company, source, group/list (spaces OK). Extra columns are ignored.";
+  "Use columns like email, phone, first_name, last_name, business_name/company, ein, business_address, zip_code, source, group/list (spaces OK). Extra columns are ignored.";
 
 const EXCEL_EXT = /\.(xlsx|xls|xlsm)$/i;
 const EXCEL_MIME =

@@ -7,6 +7,7 @@ import { uploadFileToApi } from "@/lib/upload-client";
 
 import Link from "next/link";
 import { useLeadDirectory } from "@/hooks/use-lead-directory";
+import { LeadDuplicateReview } from "@/components/lead-duplicate-review";
 import { LeadImportProgress } from "@/components/lead-import-progress";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -162,6 +163,7 @@ export default function LeadsPage() {
         description={companyOnly ? "Contacts with recorded activity for this company. Shared lead imports are managed by the owner." : "Shared pool for every entity. Upload once, verify contacts, then Autopilot rotates offers through each portal — never mixing brands. Click a lead for the full history page."}
       />
 
+      {!companyOnly && <LeadDuplicateReview onChange={refreshPlatform} />}
       {!companyOnly && <><section className="mb-5 rounded-xl border border-[color:var(--ink-border)] bg-[color:var(--panel)] p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-medium">Manual lead packages</h2><p className="mt-1 text-sm text-[color:var(--ink-muted)]">Keep each hand-picked audience in its own folder. Select its package under campaign audience sources.</p></div><Button variant="outline" onClick={openAddLead}>Add one or multiple contacts</Button></div><div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant={packageFilter==="all"?"default":"outline"} onClick={()=>setPackageFilter("all")}>All leads</Button>{packages.map(p=><div key={p.id} className="flex items-center gap-2 rounded-md border border-[color:var(--ink-border)] p-1"><Button size="sm" variant={packageFilter===manualPackageSource(p.id)?"default":"outline"} onClick={()=>{setPackageFilter(manualPackageSource(p.id));setGroupFilter("all");setVerifyFilter("all");setQuery("");}}>{p.name} ({p.count}) · {p.id.slice(0,8)}</Button><Link className="px-2 text-xs underline" href={`/campaigns/new?brandId=abstract&channel=email&source=${encodeURIComponent(manualPackageSource(p.id))}`}>Use in campaign</Link></div>)}</div></section>
 
       <p className="mb-4 rounded-xl border border-[color:var(--ink-border)] bg-[color:var(--panel)] px-4 py-3 text-sm text-[color:var(--ink-soft)] animate-rise">
@@ -243,7 +245,7 @@ export default function LeadsPage() {
         </div>
         <p className="text-xs text-[color:var(--ink-muted)] md:col-span-2 xl:col-span-6">
           <strong className="text-[color:var(--ink)]">What matters:</strong>{" "}
-          CSV imports support up to <strong>1,000,000 rows / 200 MB</strong> per file with background processing and resumable checkpoints. Excel (.xlsx / .xls, first sheet) supports up to 20 MB and 5 million cells; export larger workbooks as CSV. Headers auto-map email, phone, names, and business name; extra fields are ignored. A contact with a usable email stays available for email even if its phone is invalid. Records with no usable channel appear under Junk. Local format checks do not prove deliverability or SMS consent.{" "}
+          CSV imports support up to <strong>1,000,000 rows / 200 MB</strong> per file with background processing and resumable checkpoints. Excel (.xlsx / .xls, first sheet) supports up to 20 MB and 5 million cells; export larger workbooks as CSV. Headers auto-map email, phone, names, business name, EIN, business address and ZIP code. Exact contact duplicates are skipped; possible business matches wait for owner review before entering the pool. A contact with a usable email stays available for email even if its phone is invalid. Records with no usable channel appear under Junk. Local format checks do not prove deliverability or SMS consent.{" "}
           <a className="underline underline-offset-2" href={suiteUrl("/sample-leads.csv")}>
             Download sample CSV
           </a>
