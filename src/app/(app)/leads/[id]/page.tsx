@@ -134,6 +134,7 @@ export default function LeadDetailPage() {
           <h2 className="font-[family-name:var(--font-display)] text-xl">
             Contact
           </h2>
+          {(lead.additionalContacts?.emails.length || lead.additionalContacts?.phones.length) ? <div className="mt-4 rounded-xl border border-[color:var(--ink-border)] p-4 text-sm"><h3 className="font-semibold">Additional business contacts</h3>{lead.additionalContacts.emails.map(email=><p key={email} className="mt-2 break-all">{email}</p>)}{lead.additionalContacts.phones.map(phone=><p key={phone} className="mt-2">{phone}</p>)}<p className="mt-3 text-xs text-[color:var(--ink-muted)]">Saved from combined uploads. These contacts are not automatically enrolled in campaigns.</p></div> : null}
           <dl className="mt-4 space-y-3 text-sm">
             <div>
               <dt className="text-xs text-[color:var(--ink-muted)]">

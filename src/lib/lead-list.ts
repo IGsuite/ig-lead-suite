@@ -15,7 +15,7 @@ export async function listLeads(input: LeadListInput) {
   const clauses: Prisma.Sql[] = [scope];
   if (input.query?.trim()) {
     const q = `%${input.query.trim().slice(0,200).replace(/[\\%_]/g, "\\$&")}%`;
-    clauses.push(Prisma.sql`concat_ws(' ',"firstName","lastName","businessName","email","phone","source","groupName") ILIKE ${q}`);
+    clauses.push(Prisma.sql`concat_ws(' ',"firstName","lastName","businessName","email","phone","source","groupName","additionalContacts"->>'emails',"additionalContacts"->>'phones') ILIKE ${q}`);
   }
   if (input.group && input.group !== "all") clauses.push(Prisma.sql`"groupName"=${input.group}`);
   if (input.source?.startsWith("manual-package:")) clauses.push(Prisma.sql`"manualPackages" @> ${JSON.stringify([{id:input.source.slice(15)}])}::jsonb`);

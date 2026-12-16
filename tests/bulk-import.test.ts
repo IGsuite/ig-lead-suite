@@ -39,7 +39,7 @@ test("bulk imports checkpoint atomically, preserve source membership and suppres
     const first=await listLeads({folder:'valid'});assert.equal(first.leads.length,100);assert.equal(first.filteredCount,total-1);assert.equal(first.stats.valid,total-1);
     assert.equal(first.stats.invalid,0,'bad phone must not quarantine a valid email');
     const next=await listLeads({folder:'valid',cursor:first.nextCursor!});assert.ok(next.leads.every(l=>!first.leads.some(old=>old.id===l.id)));
-    const second=await db.leadImportJob.create({data:{...job,headers:[],id:'import-second',requestId:'request-second',offset:0,csvBytes:1,sizeBytes:1,costCents:0}});
+    const second=await db.leadImportJob.create({data:{...job,consolidation:{},headers:[],id:'import-second',requestId:'request-second',offset:0,csvBytes:1,sizeBytes:1,costCents:0}});
     await commitImportChunk(second,[{email:' PERSON1@company.invalid '},{email:'invalid contact',phone:'bad'}],['email','phone'],1);
     assert.equal((await db.leadImportJob.findUniqueOrThrow({where:{id:second.id}})).duplicateCount,1);
     assert.equal(await db.leadImportMembership.count({where:{jobId:second.id}}),2);
