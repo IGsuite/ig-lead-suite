@@ -8,7 +8,7 @@ import { getPrisma, isNeonConfigured } from "@/lib/db";
 import { resolveDuplicate } from "@/lib/lead-duplicate-store";
 import { type BusinessIdentity } from "@/lib/lead-duplicates";
 export const runtime='nodejs';
-async function allowed() {const session=await getSession();return canReviewLeadDuplicates(session)?session:null;}
+async function allowed(write=false) {const session=await getSession();return canReviewLeadDuplicates(session,write)?session:null;}
 export async function GET() {
  const denied=await requireApiSession();if(denied)return denied;
  if(!await allowed())return NextResponse.json({error:'Owner access required'},{status:403});
@@ -22,7 +22,7 @@ export async function GET() {
 }
 export async function POST(request:Request) {
  const denied=await requireApiSession();if(denied)return denied;
- const session=await allowed();if(!session)return NextResponse.json({error:'Owner access required'},{status:403});
+ const session=await allowed(true);if(!session)return NextResponse.json({error:'Owner access required'},{status:403});
  if(request.headers.get('origin')!==new URL(request.url).origin)return NextResponse.json({error:'Invalid origin'},{status:403});
  const b=await request.json().catch(()=>null);
  if(b?.action==='consolidate'){

@@ -17,7 +17,7 @@ export const IMPORT_TOPIC = "lead-imports";
 export function importEnvironment() { return process.env.VERCEL_ENV || "local"; }
 
 export async function wakeImport(id: string, offset: number, retry = false) {
-  if (process.env.VERCEL !== "1") return;
+  if (process.env.VERCEL !== "1" || process.env.COMMAND_CENTER_ONLY === "true") return;
   await send(IMPORT_TOPIC, { id }, { retentionSeconds: 604800,
     idempotencyKey: `import:${id}:${offset}${retry ? `:${randomUUID()}` : ""}` });
 }
@@ -71,6 +71,7 @@ async function prepareCsv(job: Awaited<ReturnType<typeof createBulkImport>>) {
 }
 
 export async function processBulkImport(id: string) {
+  if(process.env.COMMAND_CENTER_ONLY === "true")return;
   const db = getPrisma();
   let job = await db.leadImportJob.findUniqueOrThrow({ where: { id } });
   if(job.environment===importEnvironment() && (job.status==='completed'||(job.status==='failed'&&['queued','processing'].includes(consolidationProgress(job.consolidation).status||'')))) {
@@ -221,4 +222,21 @@ export async function commitImportChunk(job: ImportJob, rows: ImportRow[], heade
     }, update: { leadsPurchased: { increment: current.importedCount + inserts.length }, costCents: { increment: job.costCents } } });
     return true;
   }, { timeout: 60_000 });
+}
+
+/** The main service owns processing, including imports created in Command Center.
+ * The existing native heartbeat rescues queued/stalled checkpoints; the embedded
+ * workspace never creates its own worker or campaign dispatcher.
+ */
+export async function wakePendingImports(now=new Date(),enqueue=wakeImport) {
+ if(process.env.COMMAND_CENTER_ONLY==='true'||(process.env.VERCEL_ENV&&process.env.VERCEL_ENV!=='production'))return {scheduled:0};
+ const stale=new Date(now.getTime()-120000);
+ const jobs=await getPrisma().leadImportJob.findMany({where:{environment:importEnvironment(),OR:[
+  {status:'queued'},
+  {status:'processing',updatedAt:{lt:stale}},
+  {status:{in:['completed','failed']},consolidation:{path:['status'],equals:'queued'}},
+  {status:{in:['completed','failed']},consolidation:{path:['status'],equals:'processing'},updatedAt:{lt:stale}},
+ ]},orderBy:{updatedAt:'asc'},take:50,select:{id:true,offset:true}});
+ const results=await Promise.allSettled(jobs.map(job=>enqueue(job.id,job.offset,true)));
+ return {scheduled:results.filter(r=>r.status==='fulfilled').length,failed:results.filter(r=>r.status==='rejected').length};
 }

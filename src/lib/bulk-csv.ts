@@ -13,7 +13,7 @@ export function csvRecords(bytes: Uint8Array, eof: boolean, limit = BULK_CHUNK_R
   let quoted = false, start = 0;
   function append(end: number) {
     const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(start, end));
-    const parsed = Papa.parse<string[]>(text.replace(/\r?\n$/, ""), { skipEmptyLines: false });
+    const parsed = Papa.parse<string[]>(text.replace(/\r?\n$/, ""), { skipEmptyLines: false, newline: "\n" });
     if (parsed.errors.length || parsed.data.length !== 1) throw new Error("Malformed CSV record. Save the file as UTF-8 CSV and retry.");
     records.push({ values: parsed.data[0], end });
     start = end;

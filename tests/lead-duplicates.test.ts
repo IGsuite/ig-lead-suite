@@ -55,9 +55,13 @@ test('possible duplicates stay out of pool, retries are safe, and only confirmed
  }finally{await db.$disconnect();await pool.end();await server.stop();await pg.close();}
 });
 
-test('review permissions exclude members and company-scoped workspaces; full EIN is never returned',async()=>{
+test('review permissions allow only native or shared-pool owners and exclude company workspaces; full EIN is never returned',async()=>{
  const {canReviewLeadDuplicates,publicDuplicateIdentity}=await import('../src/lib/lead-duplicate-access');
  const owner={userId:'owner',email:'owner@example.com',role:'admin' as const,allowedEntityIds:[],exp:Date.now()+10000};
  assert.equal(canReviewLeadDuplicates(owner),true);assert.equal(canReviewLeadDuplicates({...owner,role:'member'}),false);assert.equal(canReviewLeadDuplicates({...owner,workspace:{owner:true,canWrite:true,entityId:'abstract'}}),false);assert.equal(canReviewLeadDuplicates(null),false);
+ const shared={...owner,workspace:{owner:true,canWrite:true,entityId:null}};
+ assert.equal(canReviewLeadDuplicates(shared),true);assert.equal(canReviewLeadDuplicates(shared,true),true);
+ assert.equal(canReviewLeadDuplicates({...shared,workspace:{...shared.workspace,canWrite:false}}),true);assert.equal(canReviewLeadDuplicates({...shared,workspace:{...shared.workspace,canWrite:false}},true),false);
+ assert.equal(canReviewLeadDuplicates({...shared,workspace:{...shared.workspace,owner:false}}),false);
  const result=publicDuplicateIdentity({ein:'12-3456789'});assert.equal(result.einLast4,'6789');assert.equal('ein' in result,false);assert.ok(!JSON.stringify(result).includes('123456789'));
 });
