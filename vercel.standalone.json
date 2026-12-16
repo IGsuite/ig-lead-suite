@@ -20,6 +20,14 @@
           "topic": "campaign-dispatch"
         }
       ]
+    },
+    "src/app/api/queues/lead-imports/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "lead-imports"
+        }
+      ]
     }
   }
 }

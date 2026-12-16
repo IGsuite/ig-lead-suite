@@ -185,6 +185,9 @@ model Lead {
   lastName          String?
   /// Company / DBA / merchant name from vendor CSVs
   businessName      String?
+  ein               String?
+  businessAddress   String?
+  postalCode        String?
   source            String
   /// Explicit named manual folders; membership does not replace original source or history.
   manualPackages    Json      @default("[]")
@@ -265,6 +268,7 @@ model UploadBatch {
   costCents      Int
   rowCount       Int
   duplicateCount Int
+  reviewCount Int @default(0)
   importedCount  Int
   createdAt      DateTime @default(now())
 
@@ -292,6 +296,7 @@ model LeadImportJob {
   rowCount Int @default(0)
   importedCount Int @default(0)
   duplicateCount Int @default(0)
+  reviewCount Int @default(0)
   skippedCount Int @default(0)
   suppressedCount Int @default(0)
   error String?
@@ -666,4 +671,20 @@ model DeliveryReceipt {
   providerId String @id
   status String
   updatedAt DateTime @updatedAt
+}
+
+/// Incoming possible duplicates are held outside the sendable lead pool until owner review.
+model LeadDuplicateReview {
+  id String @id
+  fingerprint String @unique
+  jobId String
+  incoming Json
+  candidateIds String[]
+  reasons String[]
+  status String @default("pending")
+  resolvedBy String?
+  resolvedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([status, createdAt])
+  @@index([jobId])
 }

@@ -17,6 +17,9 @@ test("native deployment profiles register both the scheduler heartbeat and its q
   const topic = scheduler.match(/DISPATCH_TOPIC = "([^"]+)"/)?.[1];
   assert.ok(topic);
   assert.deepEqual(standard.functions[handler].experimentalTriggers, [{type: "queue/v2beta", topic}]);
+  const importHandler = "src/app/api/queues/lead-imports/route.ts";
+  assert.deepEqual(standard.functions[importHandler].experimentalTriggers, [{type:"queue/v2beta",topic:"lead-imports"}]);
+  assert.ok(readFileSync(new URL(`../${importHandler}`,import.meta.url),"utf8").includes("handleCallback"));
   const embedded = config("vercel.workspace.json");
   assert.deepEqual(embedded.crons, []);
   assert.equal(embedded.functions, undefined);
