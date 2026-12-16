@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { Pool } from "pg";
@@ -30,16 +30,8 @@ test("migrated outbox persists real outcomes, deduplicates launch/webhooks, and 
   Object.assign(process.env, { NODE_ENV: "production", DATABASE_URL: "postgresql://postgres@127.0.0.1:55439/postgres", SENDING_ENABLED: "true", TELNYX_API_KEY: "test-only" });
   delete process.env.VERCEL;
   const pg = await PGlite.create();
-  await pg.exec(await readFile("prisma/migrations/202610200001_baseline/migration.sql", "utf8"));
-  await pg.exec(await readFile("prisma/migrations/202610200002_delivery_outbox/migration.sql", "utf8"));
-  await pg.exec(await readFile("prisma/migrations/202610200003_inbox_conversations/migration.sql", "utf8"));
-  await pg.exec(await readFile("prisma/migrations/202610200004_manual_campaign_setup/migration.sql", "utf8"));
-  await pg.exec(await readFile("prisma/migrations/202610200005_sms_consent/migration.sql", "utf8"));
-  await pg.exec(await readFile("prisma/migrations/202610200006_marketing_calendar/migration.sql", "utf8"));
-  await pg.exec(await readFile("prisma/migrations/202610210007_program_campaigns/migration.sql", "utf8"));
-  await pg.exec(await readFile("prisma/migrations/202610210008_manual_packages/migration.sql", "utf8"));
-  await pg.exec(await readFile("prisma/migrations/202610210009_bulk_imports/migration.sql", "utf8"));
-  await pg.exec(await readFile("prisma/migrations/202610260002_company_setup/migration.sql", "utf8"));
+  for (const migration of (await readdir("prisma/migrations")).filter(name => /^\d/.test(name)).sort())
+    await pg.exec(await readFile(`prisma/migrations/${migration}/migration.sql`, "utf8"));
   const server = new PGLiteSocketServer({ db: pg, host: "127.0.0.1", port: 55439 });
   await server.start();
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: false, max: 1 });
