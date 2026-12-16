@@ -4,7 +4,7 @@ import { upload } from "@vercel/blob/client";
 /** Preserve existing forms and visuals; only the transport changes for hosted uploads. */
 export async function uploadFileToApi(endpoint: string, form: FormData) {
   const configResponse = await fetch("/api/uploads/config");
-  if (!configResponse.ok) throw new Error("Upload storage is not available");
+  if (!configResponse.ok) { const problem=await configResponse.json().catch(()=>null); throw new Error(typeof problem?.error==='string'?problem.error:"Upload storage is not available"); }
   const config = await configResponse.json() as { enabled: boolean; prefix: string };
   if (!config.enabled) return fetch(endpoint === "/api/leads/imports" ? "/api/leads/upload" : endpoint, { method: "POST", body: form });
   const file = form.get("file");

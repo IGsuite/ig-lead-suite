@@ -8,7 +8,7 @@ import {getPrisma} from '../src/lib/db';
 import {consolidationTarget,readAdditionalContacts} from '../src/lib/lead-duplicates';
 import {processConsolidationBatch,queueConsolidationJobs} from '../src/lib/lead-consolidation';
 import {listLeads} from '../src/lib/lead-list';
-import {commitImportChunk} from '../src/lib/bulk-import';
+import {commitImportChunk,wakePendingImports} from '../src/lib/bulk-import';
 
 test('consolidation accepts a unique EIN/name/contact and rejects conflicts, fuzzy names and multiple targets',()=>{
  const old={id:'a',email:'a@example.com',businessName:'Acme LLC',ein:'123456789'};
@@ -60,5 +60,9 @@ test('background consolidation preserves history, extra contacts and suppression
   const completedProgress=(await db.leadImportJob.findUniqueOrThrow({where:{id:many.id}})).consolidation as {merged:number};
   await queueConsolidationJobs([many.id]);const resumed=(await db.leadImportJob.findUniqueOrThrow({where:{id:many.id}})).consolidation as {status:string;merged:number};assert.equal(resumed.status,'queued');assert.equal(resumed.merged,completedProgress.merged);
   await db.leadImportJob.update({where:{id:many.id},data:{consolidation:{status:'processing',cursor:'keep-cursor',merged:51,scanned:51}}});await queueConsolidationJobs([many.id,job.id]);const running=(await db.leadImportJob.findUniqueOrThrow({where:{id:many.id}})).consolidation as {cursor:string};assert.equal(running.cursor,'keep-cursor');
- }finally{await db.$disconnect();await pool.end();await server.stop();await pg.close();}
+  const eligible=await db.leadImportJob.create({data:{id:'workspace-queued-job',requestId:'workspace-queued-request',ownerId:'owner',environment:'local',filename:'queued.csv',blobPath:'unused',sizeBytes:1,source:'fixture',groupName:'fixture',purchaseDate:new Date(),costCents:0}});
+  await db.leadImportJob.create({data:{id:'preview-only-job',requestId:'preview-request',ownerId:'owner',environment:'preview',filename:'queued.csv',blobPath:'unused',sizeBytes:1,source:'fixture',groupName:'fixture',purchaseDate:new Date(),costCents:0}});
+  const woken:string[]=[];process.env.COMMAND_CENTER_ONLY='true';assert.equal((await wakePendingImports(new Date(),async id=>{woken.push(id)})).scheduled,0);delete process.env.COMMAND_CENTER_ONLY;
+  await wakePendingImports(new Date(),async id=>{woken.push(id)});assert.ok(woken.includes(eligible.id));assert.ok(!woken.includes('preview-only-job'));assert.ok(!woken.includes(many.id),'fresh processing work is not woken again');
+ }finally{delete process.env.COMMAND_CENTER_ONLY;await db.$disconnect();await pool.end();await server.stop();await pg.close();}
 });

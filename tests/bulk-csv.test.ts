@@ -20,3 +20,8 @@ test("CSV incomplete records are re-read at the checkpoint; malformed data is re
   assert.throws(()=>csvHeaders(['email','E mail']),/duplicate/);
   assert.throws(()=>csvRecords(Buffer.alloc(300000,97),false),/exceeds/);
 });
+
+test('LF-delimited workbook CSV preserves a bare carriage return inside a cell',()=>{
+ const bytes=new TextEncoder().encode('email,business_name,phone\nowner@company.invalid,Example\rBusiness,2125550101\nnext@company.invalid,Next,2125550102\n');
+ const rows=csvRecords(bytes,true);assert.equal(rows.length,3);assert.equal(rows[1].values.length,3);assert.equal(rows[1].values[1],'Example\rBusiness');assert.equal(rows[2].values[0],'next@company.invalid');
+});

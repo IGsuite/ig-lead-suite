@@ -1,3 +1,5 @@
+import { wakePendingImports } from "@/lib/bulk-import";
+import { isNeonConfigured } from "@/lib/db";
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { wakeDispatcher } from "@/lib/dispatch-scheduler";
@@ -8,5 +10,7 @@ export async function GET(request: Request) {
   const actual = Buffer.from(request.headers.get("authorization") || "");
   const expected = Buffer.from(`Bearer ${secret}`);
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  return NextResponse.json(await wakeDispatcher());
+  const [dispatch,imports]=await Promise.allSettled([wakeDispatcher(),isNeonConfigured()?wakePendingImports():Promise.resolve({scheduled:0})]);
+  if(dispatch.status==='rejected')return NextResponse.json({error:'Scheduler wake failed',imports:imports.status==='fulfilled'?imports.value:{error:'Import wake failed'}},{status:503});
+  return NextResponse.json({...dispatch.value,imports:imports.status==='fulfilled'?imports.value:{error:'Import wake failed'}});
 }
