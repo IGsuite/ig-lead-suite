@@ -6,7 +6,7 @@ import {PGLiteSocketServer} from '@electric-sql/pglite-socket';
 import {Pool} from 'pg';
 import {getPrisma} from '../src/lib/db';
 import {consolidationTarget,readAdditionalContacts} from '../src/lib/lead-duplicates';
-import {processConsolidationBatch} from '../src/lib/lead-consolidation';
+import {processConsolidationBatch,queueConsolidationJobs} from '../src/lib/lead-consolidation';
 import {listLeads} from '../src/lib/lead-list';
 import {commitImportChunk} from '../src/lib/bulk-import';
 
@@ -57,5 +57,8 @@ test('background consolidation preserves history, extra contacts and suppression
   await db.uploadBatch.create({data:{id:many.id,filename:many.filename,source:many.source,groupName:many.groupName,purchaseDate:many.purchaseDate,costCents:0,rowCount:51,importedCount:0,duplicateCount:0,reviewCount:51}});
   await db.leadDuplicateReview.createMany({data:Array.from({length:51},(_,i)=>({id:'many-'+String(i).padStart(3,'0'),fingerprint:'many-'+i,jobId:many.id,incoming:{email:`extra${i}@example.com`,businessName:'Acme LLC',ein:'123456789'},candidateIds:[original.id],reasons:['Same EIN']}))});
   assert.equal(await processConsolidationBatch(many.id,'local'),true);assert.equal(await processConsolidationBatch(many.id,'local'),false);assert.equal(await processConsolidationBatch(many.id,'local'),false);assert.equal(await db.leadDuplicateReview.count({where:{jobId:many.id,status:'merged'}}),51);assert.equal((await db.leadImportJob.findUniqueOrThrow({where:{id:many.id}})).reviewCount,0);
+  const completedProgress=(await db.leadImportJob.findUniqueOrThrow({where:{id:many.id}})).consolidation as {merged:number};
+  await queueConsolidationJobs([many.id]);const resumed=(await db.leadImportJob.findUniqueOrThrow({where:{id:many.id}})).consolidation as {status:string;merged:number};assert.equal(resumed.status,'queued');assert.equal(resumed.merged,completedProgress.merged);
+  await db.leadImportJob.update({where:{id:many.id},data:{consolidation:{status:'processing',cursor:'keep-cursor',merged:51,scanned:51}}});await queueConsolidationJobs([many.id,job.id]);const running=(await db.leadImportJob.findUniqueOrThrow({where:{id:many.id}})).consolidation as {cursor:string};assert.equal(running.cursor,'keep-cursor');
  }finally{await db.$disconnect();await pool.end();await server.stop();await pg.close();}
 });
