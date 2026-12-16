@@ -38,11 +38,13 @@ export async function processConsolidationBatch(jobId:string,environment:string)
    const e=emailKey(row.email),p=phoneKey(row.phone);
    const optOut=await tx.$queryRaw<{contact:string}[]>(Prisma.sql`SELECT contact FROM "OptOut" WHERE (lead_email_key(contact)=${e} AND ${e}<>'') OR (lead_phone_key(contact)=${p} AND ${p}<>'')`);
    const extra=readAdditionalContacts(old.additionalContacts),checks=verifyContact({email:row.email||undefined,phone:row.phone||undefined});
-   const emails=[...new Set([...extra.emails,...(e&&checks.emailStatus!=='invalid'&&e!==emailKey(old.email)?[e]:[])])];
-   const phones=[...new Set([...extra.phones,...(p&&checks.phoneStatus!=='invalid'&&p!==phoneKey(old.phone)?[p]:[])])];
-   const data={additionalContacts:{emails,phones},ein:old.ein||einKey(row.ein)||null,businessAddress:old.businessAddress||row.businessAddress?.slice(0,500)||null,postalCode:old.postalCode||row.postalCode?.slice(0,20)||null,businessName:old.businessName||row.businessName?.slice(0,200)||null,optedOut:old.optedOut||Boolean((review.incoming as Record<string,unknown>).optedOut)||optOut.length>0};
+   const primaryEmail=old.email?.trim()?old.email:(e&&checks.emailStatus!=='invalid'?e:null);
+   const primaryPhone=old.phone?.trim()?old.phone:(p&&checks.phoneStatus!=='invalid'?p:null);
+   const emails=[...new Set([...extra.emails,...(e&&checks.emailStatus!=='invalid'&&e!==emailKey(primaryEmail)?[e]:[])])];
+   const phones=[...new Set([...extra.phones,...(p&&checks.phoneStatus!=='invalid'&&p!==phoneKey(primaryPhone)?[p]:[])])];
+   const data={email:primaryEmail,phone:primaryPhone,emailStatus:old.email?.trim()?old.emailStatus:primaryEmail?checks.emailStatus:old.emailStatus,phoneStatus:old.phone?.trim()?old.phoneStatus:primaryPhone?checks.phoneStatus:old.phoneStatus,additionalContacts:{emails,phones},ein:old.ein||einKey(row.ein)||null,businessAddress:old.businessAddress||row.businessAddress?.slice(0,500)||null,postalCode:old.postalCode||row.postalCode?.slice(0,20)||null,businessName:old.businessName||row.businessName?.slice(0,200)||null,optedOut:old.optedOut||Boolean((review.incoming as Record<string,unknown>).optedOut)||optOut.length>0};
    const updated=await tx.lead.update({where:{id:old.id},data});changed.set(old.id,updated);
-   await tx.leadDuplicateReview.update({where:{id:review.id},data:{status:'merged',resolvedBy:job.ownerId,resolvedAt:new Date(),mergeAudit:JSON.parse(JSON.stringify({targetId:old.id,before:{additionalContacts:old.additionalContacts,ein:old.ein,businessAddress:old.businessAddress,postalCode:old.postalCode,businessName:old.businessName,optedOut:old.optedOut},after:data}))}});
+   await tx.leadDuplicateReview.update({where:{id:review.id},data:{status:'merged',resolvedBy:job.ownerId,resolvedAt:new Date(),mergeAudit:JSON.parse(JSON.stringify({targetId:old.id,before:{email:old.email,phone:old.phone,emailStatus:old.emailStatus,phoneStatus:old.phoneStatus,additionalContacts:old.additionalContacts,ein:old.ein,businessAddress:old.businessAddress,postalCode:old.postalCode,businessName:old.businessName,optedOut:old.optedOut},after:data}))}});
    counts.merged++;memberships.push(old.id);
   }
   if(memberships.length)await tx.leadImportMembership.createMany({data:[...new Set(memberships)].map(leadId=>({jobId,leadId})),skipDuplicates:true});
