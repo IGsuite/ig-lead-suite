@@ -1,3 +1,4 @@
+import { integrationCompany } from "@/lib/integration-companies";
 import { createHmac } from "node:crypto";
 import { z } from "zod";
 
@@ -14,8 +15,10 @@ export const META_BINDINGS = {
 export const META_CREDENTIAL_KEY = "internal_meta_reporting_v1";
 const graphOrigin = "https://graph.facebook.com/v26.0/";
 export const metaAssetId = z.string().regex(/^\d{8,32}$/);
+export const metaBindingSchema=z.object({appId:metaAssetId,businessId:metaAssetId,pageId:metaAssetId,instagramId:metaAssetId.optional(),adAccountId:metaAssetId.optional()}).strict();
+export type MetaBinding=z.infer<typeof metaBindingSchema>;
 export const metaConnectInput = z.object({
-  entityId: z.literal("abstract"), revision: z.number().int().min(0),
+  entityId: integrationCompany, binding:metaBindingSchema.optional(), revision: z.number().int().min(0),
   accessToken: z.string().trim().min(40).max(8000),
   appSecret: z.string().trim().regex(/^[a-fA-F0-9]{32}$/),
   adAccountId: metaAssetId.optional(),
@@ -31,7 +34,7 @@ export const metaSnapshotSchema = z.object({
 });
 export type MetaSnapshot = z.infer<typeof metaSnapshotSchema>;
 export const metaStoredSchema = z.object({
-  entityId: z.literal("abstract"), accessToken: z.string(), appSecret: z.string(),
+  entityId: integrationCompany, binding:metaBindingSchema.optional(), accessToken: z.string(), appSecret: z.string(),
   adAccountId: metaAssetId.optional(), snapshot: metaSnapshotSchema,
   revoked: z.boolean().default(false), lastFailureAt: z.iso.datetime().optional(),
 }).strict();
@@ -61,13 +64,15 @@ async function graph(path: string, token: string, parameters: Record<string, str
 
 /** Verify the issuing app, expiry and exact preverified company asset IDs before storing anything. */
 export async function verifyMetaReporting(
-  input: Pick<z.infer<typeof metaConnectInput>, "entityId" | "accessToken" | "appSecret" | "adAccountId">,
+  input: Pick<z.infer<typeof metaConnectInput>, "entityId" | "accessToken" | "appSecret" | "adAccountId" | "binding">,
   fetcher: typeof fetch = fetch, now = new Date(),
 ): Promise<MetaSnapshot> {
-  const binding = META_BINDINGS[input.entityId];
+  const binding:MetaBinding|undefined = input.entityId==='abstract'?META_BINDINGS.abstract:input.binding;
+  if(input.entityId==='abstract'&&input.binding&&Object.entries(input.binding).some(([k,v])=>META_BINDINGS.abstract[k as keyof typeof META_BINDINGS.abstract]!==v))fail("Abstract's existing verified mapping cannot be replaced here.");
+  if(input.entityId!=='abstract'&&binding&&[binding.pageId,binding.instagramId,binding.adAccountId,input.adAccountId].filter(Boolean).some(id=>[META_BINDINGS.abstract.pageId,META_BINDINGS.abstract.instagramId,META_BINDINGS.abstract.adAccountId].some(reserved=>reserved===id)))fail('This asset is reserved for another company.');
   if (!binding) fail("This company has no verified Meta asset mapping yet.");
   if (input.adAccountId && !metaAssetId.safeParse(input.adAccountId).success) fail("Choose a valid business ad account ID.");
-  if (input.adAccountId && input.adAccountId !== binding.adAccountId) fail("This ad account does not match Abstract's verified business account.");
+  if (input.adAccountId && input.adAccountId !== binding.adAccountId) fail(input.entityId==='abstract'?"This ad account does not match Abstract's verified business account.":"This ad account does not match the selected company mapping.");
   // Meta documents input_token on debug_token. Never log the request URL or response.
   const debug = await graph("debug_token", `${binding.appId}|${input.appSecret}`, { input_token: input.accessToken }, fetcher);
   const parsed = z.object({ data: z.object({ is_valid: z.literal(true), app_id: z.string(), expires_at: z.number().int().positive(), data_access_expires_at: z.number().int().nonnegative().optional(), scopes: z.array(z.string()).max(100) }) }).safeParse(debug);
@@ -81,18 +86,25 @@ export async function verifyMetaReporting(
   if (input.adAccountId && !token.scopes.some(s => s === "ads_read" || s === "ads_management")) fail("The token needs ad reporting access for the selected account.");
   const proof = createHmac("sha256", input.appSecret).update(input.accessToken).digest("hex");
   const read = (path: string, fields: string) => graph(path, input.accessToken, { fields, appsecret_proof: proof }, fetcher);
+  if(input.entityId!=='abstract'){
+    if(!token.scopes.includes('business_management'))fail('Business read access is required to verify the selected company Page ownership.');
+    const pages=await graph(`${binding.businessId}/owned_pages`,input.accessToken,{fields:'id',limit:'100',appsecret_proof:proof},fetcher);
+    const own=z.object({data:z.array(z.object({id:z.string()})).max(100)}).safeParse(pages);
+    if(!own.success||!own.data.data.some(p=>p.id===binding.pageId))fail('The selected Facebook Page was not confirmed in the selected business portfolio.');
+  }
   const pageResult = z.object({ id: z.string(), name: z.string().max(300) }).safeParse(await read(binding.pageId, "id,name"));
-  if (!pageResult.success || pageResult.data.id !== binding.pageId) fail("Meta did not confirm Abstract's expected Facebook Page.");
+  if (!pageResult.success || pageResult.data.id !== binding.pageId) fail("Meta did not confirm this company's expected Facebook Page.");
   let instagram: MetaSnapshot["instagram"] = null;
   if (token.scopes.includes("instagram_basic")) {
     const linked = z.object({ instagram_business_account: z.object({ id: z.string(), username: z.string().max(100) }).nullable().optional() }).safeParse(await read(binding.pageId, "instagram_business_account{id,username}"));
-    if (!linked.success || !linked.data.instagram_business_account || linked.data.instagram_business_account.id !== binding.instagramId) fail("The linked Instagram account does not match Abstract's verified account.");
+    if (!linked.success || !linked.data.instagram_business_account || (binding.instagramId && linked.data.instagram_business_account.id !== binding.instagramId)) fail("The linked Instagram account does not match the selected company Page.");
     instagram = linked.data.instagram_business_account;
   }
   let adAccount: MetaSnapshot["adAccount"] = null, report: MetaSnapshot["report"] = null;
   if (input.adAccountId) {
-    const account = z.object({ id: z.string(), name: z.string().max(300), currency: z.string().regex(/^[A-Z]{3}$/), account_status: z.number().int() }).safeParse(await read(`act_${input.adAccountId}`, "id,name,currency,account_status"));
-    if (!account.success || account.data.id !== `act_${binding.adAccountId}`) fail("Meta did not confirm Abstract's expected business ad account.");
+    const account = z.object({ id: z.string(), name: z.string().max(300), currency: z.string().regex(/^[A-Z]{3}$/), account_status: z.number().int(),business:z.object({id:z.string()}).optional() }).safeParse(await read(`act_${input.adAccountId}`, input.entityId==='abstract'?"id,name,currency,account_status":"id,name,currency,account_status,business"));
+    if (!account.success || account.data.id !== `act_${binding.adAccountId}`) fail("Meta did not confirm the expected business ad account.");
+    if(input.entityId!=='abstract'&&account.data.business?.id!==binding.businessId)fail('The ad account does not belong to the selected business portfolio.');
     adAccount = { id: input.adAccountId, name: account.data.name, currency: account.data.currency, accountStatus: account.data.account_status };
     const metrics = await graph(`act_${input.adAccountId}/insights`, input.accessToken, { fields: "date_start,date_stop,impressions,clicks,reach,spend", date_preset: "last_30d", level: "account", appsecret_proof: proof }, fetcher);
     const rows = z.object({ data: z.array(z.object({ date_start: z.string(), date_stop: z.string(), impressions: amount, clicks: amount, reach: amount, spend: amount })).max(1), paging: z.object({ next: z.string().optional() }).optional() }).safeParse(metrics);

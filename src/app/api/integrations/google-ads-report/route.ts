@@ -1,34 +1,14 @@
-import { NextResponse } from "next/server";
-import { z } from "zod";
-import { requireApiSession } from "@/lib/api-auth";
-import { getSession } from "@/lib/auth";
-import { canAccessEntity,isAdminSession } from "@/lib/acl";
-import { accountVaultConfigured } from "@/lib/account-vault";
-import { googleAdsReportScript,newGoogleReportAccess,publicGoogleReport } from "@/lib/google-ads-reporting";
-import { readGoogleReportConfig,changeGoogleReportConfig } from "@/lib/google-ads-report-store";
-export const runtime="nodejs";
-const headers={"Cache-Control":"no-store, private",Pragma:"no-cache"};
-const json=(data:unknown,status=200)=>NextResponse.json(data,{status,headers});
-export async function GET(request:Request) {
-  const denied=await requireApiSession();if(denied)return denied;
-  const session=await getSession();
-  if(new URL(request.url).searchParams.get("entityId")!=="abstract"||!canAccessEntity(session,"abstract"))return json({error:"Choose Abstract Capital Group."},403);
-  try{const {row,config}=await readGoogleReportConfig();return json({...publicGoogleReport(config,row?.revision??0),isAdmin:isAdminSession(session),vaultConfigured:accountVaultConfigured()});}
-  catch{return json({error:"Protected report storage could not be opened."},503);}
-}
-const input=z.object({entityId:z.literal("abstract"),action:z.enum(["create","revoke"]),revision:z.number().int().min(0),approvedScope:z.literal("google_ads_reports_only")}).strict();
-export async function POST(request:Request) {
-  const denied=await requireApiSession();if(denied)return denied;
-  const session=await getSession();if(!isAdminSession(session)||request.headers.get("origin")!==new URL(request.url).origin)return json({error:"Owner access on this website required."},403);
-  const raw=await request.text();if(Buffer.byteLength(raw)>2000)return json({error:"Request too large."},413);
-  let body;try{body=input.parse(JSON.parse(raw));}catch{return json({error:"Review the report access permission."},400);}
-  try{
-    const access=newGoogleReportAccess();
-    const saved=await changeGoogleReportConfig((config,revision)=>{
-      if(revision!==body.revision)throw Error("changed");
-      if(body.action==="revoke"){if(!config)throw Error("missing");return {...config,revoked:true};}
-      return {...access.config,report:config?.report??null};
-    },session?.email||"Local owner",`Google Ads report access ${body.action==="create"?"created/replaced for 90 days":"revoked"}. This key accepts Abstract campaign reports only and cannot read leads or change ads.`);
-    return json({...publicGoogleReport(saved.config,saved.revision),...(body.action==="create"?{script:googleAdsReportScript(access.token)}:{})});
-  }catch{return json({error:"Report access could not save. Refresh the page and check protected storage."},409);}
-}
+import {NextResponse} from 'next/server';
+import {z} from 'zod';
+import {requireApiSession} from '@/lib/api-auth';
+import {getSession} from '@/lib/auth';
+import {canAccessEntity} from '@/lib/acl';
+import {accountVaultConfigured} from '@/lib/account-vault';
+import {integrationCompany,canManageIntegration,integrationCompanyNames} from '@/lib/integration-companies';
+import {googleAdsReportScript,newGoogleReportAccess,publicGoogleReport,GOOGLE_REPORT_ACCOUNT} from '@/lib/google-ads-reporting';
+import {readGoogleReportConfig,changeGoogleReportConfig} from '@/lib/google-ads-report-store';
+export const runtime='nodejs';const headers={'Cache-Control':'no-store, private',Pragma:'no-cache'};const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers});
+export async function GET(request:Request){const denied=await requireApiSession();if(denied)return denied;const session=await getSession(),id=integrationCompany.safeParse(new URL(request.url).searchParams.get('entityId'));if(!id.success||!canAccessEntity(session,id.data))return json({error:'Choose a company you can access.'},403);try{const {row,config}=await readGoogleReportConfig(id.data);return json({...publicGoogleReport(config,row?.revision??0),accountId:config?.accountId||(id.data==='abstract'?GOOGLE_REPORT_ACCOUNT:null),company:integrationCompanyNames[id.data],supported:true,isAdmin:canManageIntegration(session,id.data),vaultConfigured:accountVaultConfigured()});}catch{return json({error:'Protected reporting storage could not be opened.'},503);}}
+const input=z.object({entityId:integrationCompany,action:z.enum(['create','revoke']),revision:z.number().int().min(0),accountId:z.string().regex(/^\d{10}$/).optional(),approvedScope:z.literal('google_ads_reports_only')}).strict();
+export async function POST(request:Request){const denied=await requireApiSession();if(denied)return denied;const session=await getSession();if(request.headers.get('origin')!==new URL(request.url).origin)return json({error:'Owner access required.'},403);const raw=await request.text();if(Buffer.byteLength(raw)>2000)return json({error:'Request too large.'},413);let body;try{body=input.parse(JSON.parse(raw));}catch{return json({error:'Review the company, account ID and reporting permission.'},400);}if(!canManageIntegration(session,body.entityId,true))return json({error:'Owner access to this company required.'},403);if(!accountVaultConfigured())return json({error:'Secure account storage must be connected first.'},503);
+ try{const {config:old}=await readGoogleReportConfig(body.entityId);const accountId=body.accountId||old?.accountId||(body.entityId==='abstract'?GOOGLE_REPORT_ACCOUNT:'');const access=body.action==='create'?newGoogleReportAccess(new Date(),body.entityId,accountId):null;const saved=await changeGoogleReportConfig((config,revision)=>{if(revision!==body.revision)throw Error('changed');if(body.action==='revoke'){if(!config)throw Error('missing');return {...config,revoked:true};}return {...access!.config,report:(config?.accountId||GOOGLE_REPORT_ACCOUNT)===accountId?config?.report??null:null};},session?.email||'Owner',`${integrationCompanyNames[body.entityId]} Google Ads report access ${body.action==='create'?'created/replaced':'revoked'}. Reports only; no ad changes or spending.`,body.entityId);return json({...publicGoogleReport(saved.config,saved.revision),...(access?{script:googleAdsReportScript(access.token,accountId)}:{})});}catch{return json({error:'Report access could not save. Check the company account ID, existing assignments and revision.'},409);}}

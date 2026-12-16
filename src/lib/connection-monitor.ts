@@ -1,9 +1,10 @@
+import {integrationCompany} from "@/lib/integration-companies";
 import { getPrisma } from "@/lib/db";
 import { decryptAccountPassword, encryptAccountPassword } from "@/lib/account-vault";
 import { META_CREDENTIAL_KEY, metaStoredSchema, verifyMetaReporting } from "@/lib/meta-reporting";
 import { GOOGLE_REPORT_KEY, googleReportConfigSchema } from "@/lib/google-ads-reporting";
 import { N8N_CREDENTIAL_KEY, n8nConfigSchema } from "@/lib/n8n-connection";
-import { TIKTOK_REPORT_KEY, tiktokStoredSchema, fetchTiktokReport } from "@/lib/tiktok-reporting";
+import { TIKTOK_REPORT_KEY, tiktokStoredSchema,tiktokBindingFor, fetchTiktokReport } from "@/lib/tiktok-reporting";
 import { companyEmailReadiness, companySmsReadiness } from "@/lib/go-live-providers";
 import { credentialHealth, reportHealth, connectionEventChange, DAY, type ConnectionFinding } from "@/lib/connection-health";
 
@@ -20,16 +21,18 @@ export async function monitorConnections(now = new Date()) {
     for (const row of rows) {
       if (row.key === TIKTOK_REPORT_KEY) {
         try {
-          if (entityId !== "abstract") throw Error("Unmapped company");
+          integrationCompany.parse(entityId);
           const config = tiktokStoredSchema.parse(JSON.parse(decryptAccountPassword(row.encryptedValue,entityId,row.key)));
+          if(config.entityId!==entityId)throw Error("Wrong company record");
           let next = config;
           let health: Pick<ConnectionFinding,"state"|"detail">;
           if (config.revoked) health = {state:"action_needed",detail:"TikTok reporting is disconnected locally. Reconnect in Social media → TikTok reporting when ready."};
           else {
             try {
-              const snapshot = await fetchTiktokReport(config.apiKey,fetch,now);
-              next = {entityId:"abstract",apiKey:config.apiKey,revoked:false,snapshot};
-              health = {state:"healthy",detail:"Abstract's TikTok account passed a live read check. Recent account totals were saved; advertising remains disabled."};
+              const snapshot = await fetchTiktokReport(config.apiKey,fetch,now,tiktokBindingFor(config));
+              const {lastFailureAt: _previousFailure,...retained}=config;void _previousFailure;
+              next = {...retained,revoked:false,snapshot};
+              health = {state:"healthy",detail:"The selected company's TikTok account passed a live read check. Recent account totals were saved; advertising remains disabled."};
             } catch {
               next = {...config,lastFailureAt:now.toISOString()};
               health = {state:"action_needed",detail:"TikTok reporting could not refresh through Windsor. Check access, the selected account and plan limits. The last dated report is retained."};
@@ -47,9 +50,9 @@ export async function monitorConnections(now = new Date()) {
       try {
         const raw: unknown = JSON.parse(decryptAccountPassword(row.encryptedValue,entityId,row.key));
         if (kind === "meta") {
-          // Only Abstract has a verified provider binding. Never borrow it for another entity.
-          if (entityId !== "abstract") throw Error("Unmapped company");
-          const config = metaStoredSchema.parse(raw);
+          // Each record retains its own verified company assets.
+          integrationCompany.parse(entityId);
+          const config = metaStoredSchema.parse(raw);if(config.entityId!==entityId)throw Error("Wrong company record");
           let health = credentialHealth({...config,expiresAt:config.snapshot.expiresAt},now);
           if (health.state !== "action_needed") {
             try {
@@ -68,8 +71,8 @@ export async function monitorConnections(now = new Date()) {
           }
           add(kind,item,title,health);
         } else if (kind === "google") {
-          if (entityId !== "abstract") throw Error("Unmapped company");
-          const config = googleReportConfigSchema.parse(raw), validity = credentialHealth(config,now);
+          integrationCompany.parse(entityId);
+          const config = googleReportConfigSchema.parse(raw);if((config.entityId||"abstract")!==entityId)throw Error("Wrong company record");const validity = credentialHealth(config,now);
           add(kind,item,title,validity.state === "healthy" ? reportHealth(config,now) : validity);
         } else {
           const config = n8nConfigSchema.parse(raw), health = credentialHealth(config,now);
