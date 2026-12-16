@@ -30,7 +30,7 @@ export function configuredSendingDomains(brandId: string, env: Record<string, st
   return domains.map(d => d.toLowerCase());
 }
 
-export function mailboxMatchesBrand(mailbox: string, brand: Brand, env: Record<string, string | undefined> = process.env): boolean {
+export function mailboxMatchesBrand(mailbox: string, brand: Pick<Brand, "id" | "domain"> & Partial<Pick<Brand, "sendingSubdomain">>, env: Record<string, string | undefined> = process.env): boolean {
   const domain = emailAddress(mailbox).split("@")[1];
   return Boolean(domain && [brand.domain, brand.sendingSubdomain, ...configuredSendingDomains(brand.id, env)].some((d) =>
     domain === d?.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, ""),

@@ -1,9 +1,11 @@
+import { integrationCompany, integrationCompanyNames, canManageIntegration } from "@/lib/integration-companies";
+import {assertIntegrationAssetsAvailable,IntegrationAssetConflict} from "@/lib/integration-asset-isolation";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireApiSession } from "@/lib/api-auth";
 import { getSession } from "@/lib/auth";
-import { canAccessEntity, isAdminSession } from "@/lib/acl";
+import { canAccessEntity } from "@/lib/acl";
 import { getPrisma, isNeonConfigured } from "@/lib/db";
 import { accountVaultConfigured, decryptAccountPassword, encryptAccountPassword } from "@/lib/account-vault";
 import { META_BINDINGS, META_CREDENTIAL_KEY, MetaReportingError, metaConnectInput, metaStoredSchema, publicMetaState, verifyMetaReporting, type MetaStored } from "@/lib/meta-reporting";
@@ -13,31 +15,32 @@ const headers = { "Cache-Control": "no-store, private", Pragma: "no-cache" };
 function json(body: unknown, status = 200) { return NextResponse.json(body, { status, headers }); }
 async function record(entityId: string) {
   const row = await getPrisma().companyAccountCredential.findUnique({ where: { entityId_key: { entityId, key: META_CREDENTIAL_KEY } } });
-  return { row, stored: row ? metaStoredSchema.parse(JSON.parse(decryptAccountPassword(row.encryptedValue, entityId, META_CREDENTIAL_KEY))) : null };
+  const stored=row?metaStoredSchema.parse(JSON.parse(decryptAccountPassword(row.encryptedValue,entityId,META_CREDENTIAL_KEY))):null;if(stored&&stored.entityId!==entityId)throw Error("Wrong company record");return {row,stored};
 }
 export async function GET(request: Request) {
   const denied = await requireApiSession(); if (denied) return denied;
   const entityId = new URL(request.url).searchParams.get("entityId");
   const session = await getSession();
   if (!entityId || !canAccessEntity(session, entityId)) return json({ error: "Choose a company you can access." }, 403);
-  if (entityId !== "abstract") return json({ entityId, state: "needs_setup", supported: false, snapshot: null, publishingEnabled: false, inboxSyncEnabled: false });
+  if (!integrationCompany.safeParse(entityId).success) return json({ entityId, state: "needs_setup", supported: false, snapshot: null, publishingEnabled: false, inboxSyncEnabled: false });
   if (!isNeonConfigured()) return json({ error: "Connect the existing CRM database before setting up Meta reporting." }, 503);
   try {
     const { row, stored } = await record(entityId);
-    return json({ entityId, supported: true, company: "Abstract Capital Group", binding: META_BINDINGS.abstract, isAdmin: isAdminSession(session), vaultConfigured: accountVaultConfigured(), ...publicMetaState(stored, row?.revision ?? 0) });
+    return json({ entityId, supported: true, company: integrationCompanyNames[integrationCompany.parse(entityId)], binding: stored?.binding||(entityId==='abstract'?META_BINDINGS.abstract:null), isAdmin: canManageIntegration(session,entityId), vaultConfigured: accountVaultConfigured(), ...publicMetaState(stored, row?.revision ?? 0) });
   } catch { return json({ error: "The protected Meta connection record could not be opened. Ask the owner to check account storage." }, 503); }
 }
 
 const actionInput = z.discriminatedUnion("action", [
   metaConnectInput.extend({ action: z.literal("connect"), approvedScope: z.literal("meta_reporting_only") }).strict(),
-  z.object({ entityId: z.literal("abstract"), action: z.enum(["refresh", "disconnect"]), revision: z.number().int().min(0) }).strict(),
+  z.object({ entityId: integrationCompany, action: z.enum(["refresh", "disconnect"]), revision: z.number().int().min(0) }).strict(),
 ]);
 class ChangedRecord extends Error {}
 async function save(entityId: string, revision: number, stored: MetaStored, actor: string, message: string) {
   const db = getPrisma();
   const encryptedValue = encryptAccountPassword(JSON.stringify(stored), entityId, META_CREDENTIAL_KEY);
   await db.$transaction(async tx => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`meta-report:${entityId}`}))::text`;
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${"meta-report:all-companies"}))::text`;
+    await assertIntegrationAssetsAvailable(tx,entityId,META_CREDENTIAL_KEY,stored);
     const where = { entityId_key: { entityId, key: META_CREDENTIAL_KEY } };
     const old = await tx.companyAccountCredential.findUnique({ where, select: { revision: true } });
     if ((old?.revision ?? 0) !== revision) throw new ChangedRecord();
@@ -49,10 +52,11 @@ async function save(entityId: string, revision: number, stored: MetaStored, acto
 export async function POST(request: Request) {
   const denied = await requireApiSession(); if (denied) return denied;
   const session = await getSession();
-  if (!isAdminSession(session) || request.headers.get("origin") !== new URL(request.url).origin) return json({ error: "Owner access on this website is required." }, 403);
+  if (!session || request.headers.get("origin") !== new URL(request.url).origin) return json({ error: "Owner access on this website is required." }, 403);
   const raw = await request.text();
   if (Buffer.byteLength(raw) > 16000) return json({ error: "Connection request is too large." }, 413);
   let body; try { body = actionInput.parse(JSON.parse(raw)); } catch { return json({ error: "Check the connection fields and reporting permission." }, 400); }
+  if(!canManageIntegration(session,body.entityId,true))return json({error:"Owner access to this company is required."},403);
   const actor = session?.email || "Local owner";
   if (!isNeonConfigured() || !accountVaultConfigured()) return json({ error: "Protected account storage must be configured before connecting Meta." }, 503);
   try {
@@ -73,11 +77,12 @@ export async function POST(request: Request) {
         if (error instanceof MetaReportingError) return json({ error: error.message }, 422);
         throw error;
       }
-      await save(body.entityId, body.revision, { entityId: body.entityId, accessToken: input.accessToken, appSecret: input.appSecret, adAccountId: input.adAccountId, snapshot, revoked: false }, actor, `Meta reporting ${body.action === "connect" ? "connected" : "refreshed"}: expected company Page confirmed${snapshot.adAccount ? "; expected company ad account and report read confirmed" : "; no ad account connected"}. Publishing and message sending remain disabled.`);
+      await save(body.entityId, body.revision, { entityId: body.entityId, accessToken: input.accessToken, appSecret: input.appSecret, binding:input.binding?{...input.binding,...(snapshot.instagram?{instagramId:snapshot.instagram.id}:{})}:undefined, adAccountId: input.adAccountId, snapshot, revoked: false }, actor, `Meta reporting ${body.action === "connect" ? "connected" : "refreshed"}: expected company Page confirmed${snapshot.adAccount ? "; expected company ad account and report read confirmed" : "; no ad account connected"}. Publishing and message sending remain disabled.`);
     }
     const current = await record(body.entityId);
     return json(publicMetaState(current.stored, current.row?.revision ?? 0));
   } catch (error) {
+    if(error instanceof IntegrationAssetConflict)return json({error:error.message},409);
     if (error instanceof ChangedRecord) return json({ error: "The connection changed. Refresh before saving." }, 409);
     return json({ error: "Meta reporting could not save. Check protected storage and try again." }, 503);
   }

@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
-import type { MetaSnapshot } from "@/lib/meta-reporting";
+import type { MetaSnapshot, MetaBinding } from "@/lib/meta-reporting";
 
 type Connection = {
-  state: string; revision: number; snapshot: MetaSnapshot | null;
+  binding?: MetaBinding; state: string; revision: number; snapshot: MetaSnapshot | null;
   supported?: boolean; company?: string; isAdmin?: boolean; vaultConfigured?: boolean;
 };
 const labels: Record<string, string> = { not_connected: "Not connected", disconnected: "Disconnected", verified: "Access verified", expired: "Access expired", needs_attention: "Connection needs attention", stale: "Check connection", needs_setup: "Company setup needed" };
@@ -19,11 +19,12 @@ export function MetaReportingWorkspace({ entityId }: { entityId: string }) {
   const [data, setData] = useState<Connection | null>(null), [error, setError] = useState("");
   const [busy, setBusy] = useState(false), [notice, setNotice] = useState("");
   const [accessToken, setAccessToken] = useState(""), [appSecret, setAppSecret] = useState(""), [adAccountId, setAdAccountId] = useState(""), [approved, setApproved] = useState(false);
+  const [appId,setAppId]=useState(""),[businessId,setBusinessId]=useState(""),[pageId,setPageId]=useState(""),[instagramId,setInstagramId]=useState("");
   useEffect(() => {
     const controller = new AbortController();
     void fetch(`/api/integrations/meta?entityId=${encodeURIComponent(entityId)}`, { cache: "no-store", signal: controller.signal }).then(async r => {
       const result = await r.json(); if (!r.ok) throw Error(result.error || "Could not load the connection.");
-      if (!controller.signal.aborted) { setData(result); setAdAccountId(result.snapshot?.adAccount?.id || ""); }
+      if (!controller.signal.aborted) { setData(result); setAdAccountId(result.snapshot?.adAccount?.id || result.binding?.adAccountId || "");setAppId(result.binding?.appId||"");setBusinessId(result.binding?.businessId||"");setPageId(result.binding?.pageId||"");setInstagramId(result.binding?.instagramId||""); }
     }).catch(e => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Could not load the connection."); });
     return () => controller.abort();
   }, [entityId]);
@@ -32,7 +33,7 @@ export function MetaReportingWorkspace({ entityId }: { entityId: string }) {
     if (action === "disconnect" && !window.confirm("Clear this company's stored Meta token and app secret? Historical reports remain. Revoke the system-user access in Meta separately.")) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const body = { action, entityId, revision: data.revision, ...(action === "connect" ? { accessToken, appSecret, ...(adAccountId.trim() ? { adAccountId: adAccountId.trim() } : {}), approvedScope: "meta_reporting_only" } : {}) };
+      const body = { action, entityId, revision: data.revision, ...(action === "connect" ? { accessToken, appSecret, ...(entityId!=="abstract"?{binding:{appId,businessId,pageId,...(instagramId?{instagramId}:{}),...(adAccountId?{adAccountId}:{})}}:{}), ...(adAccountId.trim() ? { adAccountId: adAccountId.trim() } : {}), approvedScope: "meta_reporting_only" } : {}) };
       const r = await fetch("/api/integrations/meta", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const result = await r.json();
       if (!r.ok) {
@@ -80,10 +81,11 @@ export function MetaReportingWorkspace({ entityId }: { entityId: string }) {
       <summary className="cursor-pointer font-medium">{snapshot ? "Replace Meta credentials" : "Connect Meta reporting"}</summary>
       <p className="mt-3 text-sm">Use the owner-approved company system-user token and the Lead Suite Marketing app secret. Both are stored encrypted and used only on the server. Existing account passwords are kept separately.</p>
       <form className="mt-4 grid gap-4 sm:grid-cols-2" autoComplete="off" onSubmit={e => void act("connect", e)}>
+        {entityId!=="abstract"&&<>{[["Meta app ID",appId,setAppId],["Business portfolio ID",businessId,setBusinessId],["Facebook Page ID",pageId,setPageId],["Instagram ID — optional",instagramId,setInstagramId]].map(([label,value,setter],index)=><label key={String(label)} className="grid gap-2 text-sm">{String(label)}<input className={field} required={index<3} inputMode="numeric" pattern="[0-9]{8,32}" value={String(value)} onChange={e=>(setter as (v:string)=>void)(e.target.value)} /></label>)}</>}
         <label className="grid gap-2 text-sm sm:col-span-2">Company system-user token<input className={field} type="password" autoComplete="off" required minLength={40} maxLength={8000} value={accessToken} disabled={busy} onChange={e => setAccessToken(e.target.value)} /></label>
         <label className="grid gap-2 text-sm">Meta app secret<input className={field} type="password" autoComplete="off" required pattern="[a-fA-F0-9]{32}" value={appSecret} disabled={busy} onChange={e => setAppSecret(e.target.value)} /></label>
         <label className="grid gap-2 text-sm">Business ad account ID — optional<input className={field} inputMode="numeric" pattern="[0-9]{8,32}" value={adAccountId} disabled={busy} onChange={e => setAdAccountId(e.target.value)} /></label>
-        <p className="text-sm text-[color:var(--ink-muted)] sm:col-span-2">Only Abstract&apos;s preverified Page and business ad account can be connected. Their exact IDs are checked before saving. Leave the ad account blank until its setup is complete.</p>
+        <p className="text-sm text-[color:var(--ink-muted)] sm:col-span-2">The selected Page and ad account must belong to this company’s business portfolio. Account IDs already assigned to another company cannot be reused. Leave the ad account blank to connect Page reporting only.</p>
         <label className="flex items-start gap-3 text-sm sm:col-span-2"><input type="checkbox" checked={approved} disabled={busy} onChange={e => setApproved(e.target.checked)} />I authorize encrypted credential storage and report reads for this company. This does not authorize publishing, message sending or ad spending.</label>
         <div className="sm:col-span-2"><Button type="submit" disabled={busy || !approved || !data.vaultConfigured}>{busy ? "Checking Meta…" : "Verify and save connection"}</Button>{!data.vaultConfigured && <p className="mt-2 text-sm">Protected account storage must be configured first.</p>}</div>
       </form>

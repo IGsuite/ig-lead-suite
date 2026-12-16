@@ -68,7 +68,7 @@ test("Instagram is fetched only with its permission and must match the verified 
   const scopes = ["pages_read_engagement", "ads_read", "instagram_basic"];
   const ok = fixture({ scopes }); assert.equal((await verifyMetaReporting(input, ok.fetcher, now)).instagram?.id, binding.instagramId);
   const wrong = fixture({ scopes, instagramId: "999999999999" });
-  await assert.rejects(verifyMetaReporting(input, wrong.fetcher, now), /does not match Abstract/);
+  await assert.rejects(verifyMetaReporting(input, wrong.fetcher, now), /does not match/);
 });
 test("Page-only verification does not claim an ad account or invent an empty report", async () => {
   const f = fixture({ scopes: ["pages_read_engagement"] });
@@ -104,7 +104,7 @@ test("public connection state excludes secrets and distinguishes expiry, failed 
 test("connection inputs reject another entity, injected asset paths and unrecognized commands", () => {
   const request = { ...input, revision: 0 };
   assert.equal(metaConnectInput.safeParse(request).success, true);
-  assert.equal(metaConnectInput.safeParse({ ...request, entityId: "venture" }).success, false);
+  assert.equal(metaConnectInput.safeParse({ ...request, entityId: "unknown" }).success, false);
   assert.equal(metaConnectInput.safeParse({ ...request, adAccountId: "12345678/../../me" }).success, false);
   assert.equal(metaConnectInput.safeParse({ ...request, publish: true }).success, false);
 });
