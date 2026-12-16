@@ -8,6 +8,8 @@ import { uploadFileToApi } from "@/lib/upload-client";
 import Link from "next/link";
 import { useLeadDirectory } from "@/hooks/use-lead-directory";
 import { LeadDuplicateReview } from "@/components/lead-duplicate-review";
+import { LeadFileDropzone } from "@/components/lead-file-dropzone";
+import { filenameListName, leadSourceChoices, selectedFileFields } from "@/lib/lead-upload-form";
 import { LeadImportProgress } from "@/components/lead-import-progress";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -37,12 +39,12 @@ import { compactNumber, money, relativeDay } from "@/lib/client-format";
 
 export default function LeadsPage() {
   const { data, loading, error, refresh: refreshPlatform } = usePlatform({ omitLeads: true });
-  const [source, setSource] = useState("LeadForge");
-  const [groupName, setGroupName] = useState("Week 13 file");
+  const [source, setSource] = useState("");
+  const [groupName, setGroupName] = useState("");
   const [purchaseDate, setPurchaseDate] = useState(
     new Date().toISOString().slice(0, 10),
   );
-  const [costDollars, setCostDollars] = useState("250");
+  const [costDollars, setCostDollars] = useState("0");
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -62,20 +64,29 @@ export default function LeadsPage() {
   const totalLeads = directory.data?.total ?? data?.leads.length ?? 0;
   const packages = directory.data?.packages || listManualPackages(data?.leads||[]);
 
+  const existingSources = [...new Set([...(data?.providerSpend.map(p=>p.source)||[]),...(data?.uploads.map(u=>u.source)||[])])];
+  const sourceChoices = leadSourceChoices(existingSources);
+  function selectLeadFile(next:File|null) {
+    if(!next){if(file&&groupName===filenameListName(file.name))setGroupName("");setFile(null);return;}
+    const fields=selectedFileFields(next.name,file?.name,groupName,source,existingSources);
+    setFile(next);setGroupName(fields.groupName);setSource(fields.source);
+  }
+
   async function onUpload(e: React.FormEvent) {
     e.preventDefault();
     if (!file) {
       toast.error("Choose a CSV or Excel (.xlsx) file first");
       return;
     }
+    if(!source.trim()||!groupName.trim()){toast.error("Choose a source/category and list name first");return;}
     setUploading(true);
     try {
       const form = new FormData();
       form.set("file", file);
-      form.set("source", source);
-      form.set("groupName", groupName);
-      form.set("purchaseDate", purchaseDate);
-      form.set("costDollars", costDollars);
+      form.set("source", source.trim());
+      form.set("groupName", groupName.trim());
+      form.set("purchaseDate", purchaseDate || new Date().toISOString().slice(0,10));
+      form.set("costDollars", costDollars.trim() || "0");
       const res = await uploadFileToApi("/api/leads/imports", form);
       const json = (await res.json().catch(() => ({}))) as {
         error?: string;
@@ -87,7 +98,7 @@ export default function LeadsPage() {
         verifiedOnImport?: { valid?: number; invalid?: number; risky?: number };
       };
       if (!res.ok) throw new Error(json.error || "Upload failed");
-      if(json.job){setImportRevision(v=>v+1);setFile(null);toast.success("File uploaded. Background import started; no campaign launched.");await directory.refresh();return;}
+      if(json.job){setImportRevision(v=>v+1);setFile(null);setGroupName("");toast.success("File uploaded. Background import started; no campaign launched.");await directory.refresh();return;}
       const skipBits = [
         json.skippedEmpty
           ? `${json.skippedEmpty} missing email/phone`
@@ -172,85 +183,21 @@ export default function LeadsPage() {
         email). Manage suppressions under Opt-outs.
       </p>
 
-      <form
-        onSubmit={onUpload}
-        className="mb-6 grid gap-4 rounded-2xl border border-[color:var(--ink-border)] bg-[color:var(--panel)] p-5 animate-rise md:grid-cols-2 xl:grid-cols-6"
-      >
-        <div className="space-y-2">
-          <Label htmlFor="source">Provider / source</Label>
-          <Input
-            id="source"
-            value={source}
-            onChange={(e) => setSource(e.target.value)}
-            placeholder="LeadForge"
-            required
-          />
-          <p className="text-[11px] text-[color:var(--ink-muted)]">
-            Required for reporting. Overrides file source columns.
-          </p>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="groupName">Group / list name</Label>
-          <Input
-            id="groupName"
-            value={groupName}
-            onChange={(e) => setGroupName(e.target.value)}
-            placeholder="Week 13 MCA file"
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="purchaseDate">Purchase date</Label>
-          <Input
-            id="purchaseDate"
-            type="date"
-            value={purchaseDate}
-            onChange={(e) => setPurchaseDate(e.target.value)}
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="cost">File cost (USD)</Label>
-          <Input
-            id="cost"
-            type="number"
-            min="0"
-            step="0.01"
-            value={costDollars}
-            onChange={(e) => setCostDollars(e.target.value)}
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="file">CSV or Excel file</Label>
-          <Input
-            id="file"
-            type="file"
-            accept=".csv,.xlsx,.xls,.xlsm,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
-            onChange={(e) => setFile(e.target.files?.[0] || null)}
-          />
-        </div>
-        <div className="flex items-end gap-2">
-          <Button type="submit" className="flex-1" disabled={uploading}>
-            {uploading ? "Importing…" : "Import file"}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="shrink-0"
-            onClick={openAddLead}
-          >
-            Add lead
-          </Button>
-        </div>
-        <p className="text-xs text-[color:var(--ink-muted)] md:col-span-2 xl:col-span-6">
-          <strong className="text-[color:var(--ink)]">What matters:</strong>{" "}
-          CSV imports support up to <strong>1,000,000 rows / 200 MB</strong> per file with background processing and resumable checkpoints. Excel (.xlsx / .xls, first sheet) supports up to 20 MB and 5 million cells; export larger workbooks as CSV. Headers auto-map email, phone, names, business name, EIN, business address and ZIP code. Exact contact duplicates are skipped; possible business matches wait for owner review before entering the pool. A contact with a usable email stays available for email even if its phone is invalid. Records with no usable channel appear under Junk. Local format checks do not prove deliverability or SMS consent.{" "}
-          <a className="underline underline-offset-2" href={suiteUrl("/sample-leads.csv")}>
-            Download sample CSV
-          </a>
-          . Or use <strong>Add lead</strong> for a single contact.
-        </p>
+      <form onSubmit={onUpload} className="mb-6 space-y-6 rounded-2xl border border-[color:var(--ink-border)] bg-[color:var(--panel)] p-5 sm:p-6 animate-rise">
+        <div><h2 className="text-lg font-semibold">Upload leads</h2><p className="mt-2 max-w-2xl text-sm text-[color:var(--ink-muted)]">Drop a file, choose its source, then review duplicate matches. All lists stay in your shared lead pool.</p></div>
+        <LeadFileDropzone file={file} disabled={uploading} onSelect={selectLeadFile}/>
+        <fieldset disabled={uploading} className="space-y-5">
+          <div><Label htmlFor="source">Source / category</Label><div className="mt-3 flex flex-wrap gap-2">{sourceChoices.map(choice=><Button key={choice.value} type="button" size="sm" variant={source===choice.value?'default':'outline'} aria-pressed={source===choice.value} onClick={()=>setSource(choice.value)}>{choice.label}</Button>)}</div>
+            <Input id="source" className="mt-3 max-w-lg" value={source} maxLength={100} list="lead-source-options" onChange={event=>setSource(event.target.value)} placeholder="Choose above, or type a source/category" required/>
+            <datalist id="lead-source-options">{existingSources.map(value=><option key={value} value={value}/>)}</datalist>
+            <p className="mt-2 text-xs text-[color:var(--ink-muted)]">Use an existing source or add your own. Categories do not assign leads to a company.</p>
+          </div>
+          <div className="space-y-2"><Label htmlFor="groupName">List name</Label><Input id="groupName" value={groupName} maxLength={200} onChange={event=>setGroupName(event.target.value)} placeholder="Filled from your filename" required/><p className="text-xs text-[color:var(--ink-muted)]">Rename it if you like. The original filename stays in import history.</p></div>
+          <details className="rounded-xl border border-[color:var(--ink-border)] p-4"><summary className="cursor-pointer text-sm font-medium">Date and cost (optional details)</summary><div className="mt-4 grid gap-4 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="purchaseDate">Purchase / import date</Label><Input id="purchaseDate" type="date" value={purchaseDate} onChange={event=>setPurchaseDate(event.target.value)}/></div><div className="space-y-2"><Label htmlFor="cost">File cost (USD)</Label><Input id="cost" type="number" min="0" max="1000000" step="0.01" value={costDollars} onChange={event=>setCostDollars(event.target.value)}/></div></div></details>
+        </fieldset>
+        <div className="rounded-xl bg-[color:var(--panel-soft)] p-4 text-sm"><p className="font-medium">What happens next</p><p className="mt-2 leading-relaxed text-[color:var(--ink-muted)]">Recognized contact, business, EIN and address columns are read automatically. Exact duplicates are skipped. Possible matches wait in <strong>Possible duplicates</strong> for your decision before they enter the pool.</p></div>
+        <div className="flex flex-wrap items-center gap-3"><Button type="submit" disabled={uploading||!file}>{uploading?'Uploading…':'Import & check duplicates'}</Button><Button type="button" variant="outline" disabled={uploading} onClick={openAddLead}>Add a lead manually</Button><a className="text-sm underline underline-offset-2" href={suiteUrl('/sample-leads.csv')}>Download sample CSV</a></div>
+        <p className="text-xs leading-relaxed text-[color:var(--ink-muted)]">CSV: up to 1,000,000 rows per file. Excel: first sheet, up to 5 million cells. Importing never launches a campaign. Format checks do not verify delivery or SMS consent.</p>
       </form>
 
       <LeadImportProgress revision={importRevision} onChange={directory.refresh}/>
