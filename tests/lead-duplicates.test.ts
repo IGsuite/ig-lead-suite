@@ -48,6 +48,10 @@ test('possible duplicates stay out of pool, retries are safe, and only confirmed
   await resolveDuplicate(ein.id,'keep_both','owner');await resolveDuplicate(ein.id,'keep_both','owner');assert.equal(await db.lead.count(),3);assert.equal((await db.lead.findUniqueOrThrow({where:{id:'review-'+ein.id}})).optedOut,true);
   assert.equal((await db.lead.findUniqueOrThrow({where:{id:'review-job-0'}})).ein,'123456789');
   assert.equal((await db.leadImportJob.findUniqueOrThrow({where:{id:job.id}})).reviewCount,1);
+  const enrich=await db.leadImportJob.create({data:{id:'enrich-job',requestId:'enrich-request',ownerId:'owner',environment:'local',filename:'enrich.csv',blobPath:'unused',csvPath:'unused',sizeBytes:1,csvBytes:1,source:'fixture',groupName:'fixture',purchaseDate:new Date('2026-12-16'),costCents:0}});
+  await commitImportChunk(enrich,[{email:'unrelated@example.com',businessName:'Separate shop',ein:'111111111',businessAddress:'7 New Road',postalCode:'10002'}],['email'],1);
+  const held=await db.leadDuplicateReview.findFirstOrThrow({where:{jobId:enrich.id}});assert.equal((await db.lead.findUniqueOrThrow({where:{id:'review-job-5'}})).businessAddress,null);
+  await resolveDuplicate(held.id,'duplicate','owner');const existing=await db.lead.findUniqueOrThrow({where:{id:'review-job-5'}});assert.equal(existing.businessAddress,'7 New Road');assert.equal(existing.ein,'111111111');assert.equal(await db.lead.count(),3);
  }finally{await db.$disconnect();await pool.end();await server.stop();await pg.close();}
 });
 

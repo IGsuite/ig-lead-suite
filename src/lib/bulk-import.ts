@@ -151,6 +151,8 @@ export async function commitImportChunk(job: ImportJob, rows: ImportRow[], heade
       const old = oldEmail || oldPhone;
       if (old) {
         const conflicts = contactConflicts(row, old);
+        if (einKey(row.ein) && !einKey(old.ein)) conflicts.push('Existing contact is missing the incoming EIN');
+        if (row.businessAddress?.trim() && !old.businessAddress?.trim()) conflicts.push('Existing contact is missing the incoming address');
         const splitIdentity = oldEmail && oldPhone && oldEmail.id !== oldPhone.id;
         if (conflicts.length || splitIdentity) {
           const matches = [oldEmail, oldPhone].filter((v): v is BusinessIdentity => Boolean(v)).map(v=>({old:v,reasons:conflicts.length?conflicts:['Email and phone match different existing leads']}));

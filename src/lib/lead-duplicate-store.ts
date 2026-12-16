@@ -42,6 +42,13 @@ export async function resolveDuplicate(id:string, action:'duplicate'|'keep_both'
    await tx.uploadBatch.update({where:{id:job.id},data:{importedCount:{increment:1},reviewCount:{decrement:1}}});
    await tx.leadImportJob.update({where:{id:job.id},data:{importedCount:{increment:1},reviewCount:{decrement:1}}});
   } else {
+   // The owner confirmed these are the same record. Fill only absent business
+   // details on an unambiguous existing record; never overwrite established data.
+   if(review.candidateIds.length===1){
+    const row=review.incoming as BusinessIdentity;
+    const additions={ein:einKey(row.ein),businessAddress:row.businessAddress?.trim().slice(0,500),postalCode:row.postalCode?.trim().slice(0,20)};
+    for(const [field,value] of Object.entries(additions))if(value)await tx.lead.updateMany({where:{id:review.candidateIds[0],OR:[{[field]:null},{[field]:''}]},data:{[field]:value}});
+   }
    await tx.uploadBatch.update({where:{id:review.jobId},data:{duplicateCount:{increment:1},reviewCount:{decrement:1}}});
    await tx.leadImportJob.update({where:{id:review.jobId},data:{duplicateCount:{increment:1},reviewCount:{decrement:1}}});
   }
