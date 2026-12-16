@@ -16,9 +16,23 @@ export function emailAddress(value: string): string {
   return (value.match(/<([^<>]+)>/)?.[1] || value).trim().toLowerCase();
 }
 
-export function mailboxMatchesBrand(mailbox: string, brand: Brand): boolean {
+/** Explicit server-side domain assignments; never infer ownership from a similar name. */
+export function configuredSendingDomains(brandId: string, env: Record<string, string | undefined> = process.env): string[] {
+  const raw = env.SMARTLEAD_SENDING_DOMAINS;
+  if (!raw?.trim()) return [];
+  let mapping: unknown;
+  try { mapping = JSON.parse(raw); } catch { throw new Error("Sending-domain configuration is invalid."); }
+  if (!mapping || typeof mapping !== "object" || Array.isArray(mapping)) throw new Error("Sending-domain configuration is invalid.");
+  const domains = (mapping as Record<string, unknown>)[brandId];
+  if (domains === undefined) return [];
+  if (!Array.isArray(domains) || domains.some(d => typeof d !== "string" || !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(d)))
+    throw new Error("Sending-domain configuration is invalid.");
+  return domains.map(d => d.toLowerCase());
+}
+
+export function mailboxMatchesBrand(mailbox: string, brand: Brand, env: Record<string, string | undefined> = process.env): boolean {
   const domain = emailAddress(mailbox).split("@")[1];
-  return Boolean(domain && [brand.domain, brand.sendingSubdomain].some((d) =>
+  return Boolean(domain && [brand.domain, brand.sendingSubdomain, ...configuredSendingDomains(brand.id, env)].some((d) =>
     domain === d?.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, ""),
   ));
 }
@@ -36,7 +50,7 @@ export function resolveReplyBrand(
 ): Brand {
   const identityMatches = input.mailbox
     ? brands.filter((b) => input.channel === "email"
-      ? mailboxMatchesBrand(input.mailbox!, b)
+      ? mailboxMatchesBrand(input.mailbox!, b, env)
       : b.phoneNumbers.some((p) => phoneIdentity(p) === phoneIdentity(input.mailbox!)))
     : [];
   const campaignMatches = input.providerCampaignId
