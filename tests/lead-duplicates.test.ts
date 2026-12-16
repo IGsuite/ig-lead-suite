@@ -13,6 +13,7 @@ import { mapCsvRow } from '../src/lib/lead-csv';
 test('import maps EIN and address; ambiguous businesses are flagged, never fuzzy-merged',()=>{
  const row=mapCsvRow({'EIN':'12-3456789','Business Address':'123 Main Street','Zip Code':'10001','Company':'Acme LLC'});
  assert.equal(row.ein,'12-3456789');assert.equal(row.businessAddress,'123 Main Street');assert.equal(row.postalCode,'10001');
+ assert.ok(duplicateReasons({businessName:'GE'},{businessName:'GE Inc'}).includes('Matching business name'));
  assert.equal(einKey('000000000'),'');assert.equal(einKey('1234'),'');
  assert.equal(businessKey('ACME, Inc.'),businessKey('Acme LLC'));
  assert.equal(addressKey('123 Main Street, Suite 4'),addressKey('123 main st unit 4'));

@@ -9,7 +9,7 @@ export function identityFingerprint(row: BusinessIdentity) {return createHash("s
 export function duplicateReasons(row:BusinessIdentity, old:BusinessIdentity):string[] {
  const reasons:string[]=[];
  if(einKey(row.ein)&&einKey(row.ein)===einKey(old.ein))reasons.push("Same EIN");
- const name=businessKey(row.businessName);if(name.length>=4&&!['unknown','no name','none','test'].includes(name)&&name===businessKey(old.businessName))reasons.push("Matching business name");
+ const name=businessKey(row.businessName);if(name.length>=2&&!['unknown','no name','none','test'].includes(name)&&name===businessKey(old.businessName))reasons.push("Matching business name");
  const a=addressKey(row.businessAddress),b=addressKey(old.businessAddress);
  if(a&&b&&a===b)reasons.push("Matching street address");
  else if(addressBlock(row.businessAddress,row.postalCode)&&addressBlock(row.businessAddress,row.postalCode)===addressBlock(old.businessAddress,old.postalCode)) {

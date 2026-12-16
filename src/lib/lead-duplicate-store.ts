@@ -6,7 +6,7 @@ import { emailKey, phoneKey } from "@/lib/bulk-csv";
 import { verifyContact } from "@/lib/verify";
 type Tx=Prisma.TransactionClient;
 export async function businessCandidates(tx:Tx, rows:BusinessIdentity[]) {
- const names=[...new Set(rows.map(r=>businessKey(r.businessName)).filter(n=>n.length>=4&&!['unknown','no name','none','test'].includes(n)))];
+ const names=[...new Set(rows.map(r=>businessKey(r.businessName)).filter(n=>n.length>=2&&!['unknown','no name','none','test'].includes(n)))];
  const eins=[...new Set(rows.map(r=>einKey(r.ein)).filter(Boolean))];const blocks=[...new Set(rows.map(r=>addressBlock(r.businessAddress,r.postalCode)).filter(Boolean))];
  const addresses=[...new Set(rows.map(r=>addressKey(r.businessAddress)).filter(a=>a.length>=6))];
  if(!names.length&&!eins.length&&!blocks.length&&!addresses.length)return [];
@@ -20,7 +20,7 @@ export function candidateIndex(candidates:BusinessIdentity[]) {
 }
 export async function holdDuplicate(tx:Tx, jobId:string, incoming:Record<string,unknown>, matches:ReturnType<ReturnType<typeof candidateIndex>['find']>) {
  const fingerprint=identityFingerprint(incoming as BusinessIdentity);
- const result = await tx.leadDuplicateReview.createMany({data:[ {id:randomUUID(),fingerprint,jobId,incoming:JSON.parse(JSON.stringify(incoming)),candidateIds:matches.map(m=>m.old.id!).filter(Boolean),reasons:[...new Set(matches.flatMap(m=>m.reasons))]}],skipDuplicates:true});
+ const result = await tx.leadDuplicateReview.createMany({data:[ {id:randomUUID(),fingerprint,jobId,incoming:JSON.parse(JSON.stringify(incoming)),candidateIds:[...new Set(matches.map(m=>m.old.id!).filter(Boolean))],reasons:[...new Set(matches.flatMap(m=>m.reasons))]}],skipDuplicates:true});
  return result.count===1;
 }
 /** Serialized with import commits; resolving twice never inserts another lead. */
