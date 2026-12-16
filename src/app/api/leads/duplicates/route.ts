@@ -1,5 +1,5 @@
 import { wakeImport, importEnvironment } from "@/lib/bulk-import";
-import { consolidationProgress } from "@/lib/lead-consolidation";
+import { consolidationProgress, queueConsolidationJobs } from "@/lib/lead-consolidation";
 import { NextResponse } from "next/server";
 import { requireApiSession } from "@/lib/api-auth";
 import { getSession } from "@/lib/auth";
@@ -29,11 +29,10 @@ export async function POST(request:Request) {
   const db=getPrisma();
   const groups=await db.leadDuplicateReview.groupBy({by:['jobId'],where:{status:'pending'}});
   const jobs=await db.leadImportJob.findMany({where:{id:{in:groups.map(g=>g.jobId)},environment:importEnvironment(),status:{in:['completed','failed']}}});
-  for(const job of jobs){
-   // Do not reset an in-flight cursor; queue delivery is idempotent under the import lock.
-   await db.$transaction(async tx=>{await tx.$queryRaw`SELECT pg_advisory_xact_lock(720261021::bigint)::text`;const current=await tx.leadImportJob.findUniqueOrThrow({where:{id:job.id}});const progress=consolidationProgress(current.consolidation);if(!['queued','processing'].includes(progress.status||''))await tx.leadImportJob.update({where:{id:job.id},data:{consolidation:{...progress,status:'queued',cursor:''}}});});
-   await wakeImport(job.id,job.offset,true);
-  }
+  // Queue all jobs before waking any workers. A single conditional update is
+  // atomic and cannot reset a cursor advanced by an in-flight batch.
+  await queueConsolidationJobs(jobs.map(j=>j.id));
+  await Promise.all(jobs.map(job=>wakeImport(job.id,job.offset,true)));
   return NextResponse.json({queued:jobs.length});
  }
  if(typeof b?.id!=='string'||b.id.length>100||!['duplicate','keep_both'].includes(b?.action))return NextResponse.json({error:'Choose a review decision'},{status:400});
