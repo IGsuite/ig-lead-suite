@@ -1,4 +1,5 @@
 "use client";
+import {useCompanyIdentity} from "@/components/company-appearance";
 
 import { suiteFetch as fetch } from "@/lib/suite-url";
 import { platformAudienceCatalog } from "@/lib/manual-packages";
@@ -26,6 +27,7 @@ function CalendarOverviewInner(){
   const {data,loading,error,refresh}=usePlatform();
   const params=useSearchParams();
   const [brandId,setBrandId]=useState(params.get("brandId")||"all");
+  useCompanyIdentity(brandId);
   const [month,setMonth]=useState(()=>/^\d{4}-(0[1-9]|1[0-2])$/.test(params.get("month")||"") ? params.get("month")! : new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"}).slice(0,7));
   const [kind,setKind]=useState("all");
   const [program,setProgram]=useState("all");

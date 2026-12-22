@@ -1,4 +1,5 @@
 "use client";
+import {useCompanyIdentity} from "@/components/company-appearance";
 
 import { suiteFetch as fetch } from "@/lib/suite-url";
 
@@ -49,6 +50,7 @@ function CampaignsInner() {
     searchParams.get("brandId") || searchParams.get("entity") || "abstract",
   );
   const entityId = data?.currentUser?.workspace?.entityId || selectedEntity;
+  useCompanyIdentity(entityId);
 
   const [programs,setPrograms] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<CampaignStatusFilter>("all");

@@ -1,4 +1,5 @@
 "use client";
+import {useCompanyIdentity} from "@/components/company-appearance";
 
 import { suiteFetch as fetch } from "@/lib/suite-url";
 import Link from "next/link";
@@ -17,6 +18,7 @@ function Label({label,children}:{label:string;children:React.ReactNode}){return 
 function defaultItem(company:Company,c:CatalogItem):Item{return {entityId:company.id,key:c.key,status:"not_started",accountName:company.name,username:"",loginUrl:c.key==="website"?"":c.url,profileUrl:c.key==="website"?company.websiteUrl:company.socialLinks?.[c.key]||"",vaultUrl:"",accountReference:"",assignee:"",notes:"",revision:0};}
 export function CompanySetupWorkspace(){
   const [entity,setEntity]=useState(""),[data,setData]=useState<Data|null>(null),[error,setError]=useState(""),[status,setStatus]=useState("all");
+  useCompanyIdentity(entity||"all");
   const [openItems,setOpenItems]=useState<Record<string,boolean>>({});
   const [savedItems,setSavedItems]=useState<Record<string,string>>({});
   const load=useCallback(async()=>{

@@ -1,4 +1,5 @@
 "use client";
+import {useCompanyIdentity} from "@/components/company-appearance";
 
 import { suiteFetch as fetch } from "@/lib/suite-url";
 import { useEffect, useState } from "react";
@@ -9,6 +10,7 @@ import type { TiktokSnapshot } from "@/lib/tiktok-reporting";
 type State = { company?:string;binding?:{accountId:string;username:string};supported?: boolean; isAdmin?: boolean; vaultConfigured?: boolean; state: string; revision: number; snapshot: TiktokSnapshot | null; automaticRefreshEnabled?: boolean };
 const labels: Record<string,string> = { not_connected:"Reporting not connected", disconnected:"Disconnected", verified:"Reporting verified", needs_attention:"Connection needs attention", stale:"Report needs refreshing", needs_setup:"Company setup needed" };
 export function TiktokReportingWorkspace({ entityId }: { entityId: string }) {
+  useCompanyIdentity(entityId);
   const [data,setData] = useState<State|null>(null), [error,setError] = useState(""), [notice,setNotice] = useState("");
   const [busy,setBusy] = useState(false), [apiKey,setApiKey] = useState(""), [approved,setApproved] = useState(false);
   const [accountId,setAccountId]=useState(""),[username,setUsername]=useState("");

@@ -1,10 +1,11 @@
+import {CompanyLoadingMark} from "./company-appearance";
 import { Button } from "@/components/ui/button";
 
 export function LoadingPanel({ label = "Loading workspace…" }: { label?: string }) {
   return (
     <div className="flex min-h-[40vh] items-center justify-center rounded-2xl border border-dashed border-[color:var(--ink-border)] bg-[color:var(--panel)]/70">
       <div className="text-center">
-        <div className="mx-auto mb-3 size-8 animate-pulse rounded-full bg-[color:var(--accent-soft)]" />
+        <CompanyLoadingMark/>
         <p className="text-sm text-[color:var(--ink-muted)]">{label}</p>
       </div>
     </div>

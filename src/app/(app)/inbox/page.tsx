@@ -1,4 +1,5 @@
 "use client";
+import {useCompanyIdentity} from "@/components/company-appearance";
 
 import { suiteFetch as fetch } from "@/lib/suite-url";
 
@@ -31,6 +32,7 @@ function InboxInner() {
     searchParams.get("entity") || searchParams.get("brandId") || "abstract",
   );
   const entityId = data?.currentUser?.workspace?.entityId || selectedEntity;
+  useCompanyIdentity(entityId);
   const leadIdFilter = searchParams.get("leadId") || "";
   const [openReply, setOpenReply] = useState<string | null>(null);
   useEffect(() => {

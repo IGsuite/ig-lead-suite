@@ -1,4 +1,5 @@
 "use client";
+import {useCompanyIdentity} from "@/components/company-appearance";
 
 import { suiteFetch as fetch } from "@/lib/suite-url";
 import { Suspense, useEffect, useState } from "react";
@@ -33,6 +34,7 @@ function SetupWorkspace() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
+  useCompanyIdentity(entityId||data?.company.id||"all");
   useEffect(() => {
     const controller = new AbortController();
     void fetch(`/api/providers/company-readiness${entityId ? `?entityId=${encodeURIComponent(entityId)}` : ""}`, { cache: "no-store", signal: controller.signal })

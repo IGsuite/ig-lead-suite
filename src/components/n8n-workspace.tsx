@@ -1,4 +1,5 @@
 "use client";
+import {useCompanyIdentity} from "@/components/company-appearance";
 
 import { suiteFetch as fetch } from "@/lib/suite-url";
 import Link from "next/link";
@@ -16,6 +17,7 @@ const panel = "rounded-xl border border-[color:var(--ink-border)] bg-[color:var(
 const labels: Record<string, string> = { not_connected: "Not connected", awaiting_test: "Key prepared — awaiting n8n test", tested: "Connection tested — workflow notices only", revoked: "Connection revoked", expired: "Connection key expired" };
 export function N8nWorkspace() {
   const [entity, setEntity] = useState("abstract"), [data, setData] = useState<Connection | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  useCompanyIdentity(entity);
   const [approved, setApproved] = useState(""), [secret, setSecret] = useState<{ company: string; value: string } | null>(null), [notice, setNotice] = useState("");
   const requestNumber = useRef(0);
   const load = useCallback(async () => {

@@ -68,6 +68,7 @@ export function workspaceRequestAllowed(grant: WorkspaceGrant, path: string, met
     return /^\/(?:dashboard|leads|campaigns|inbox|calendar|creatives|social|reports|brands|alerts|setup|marketing-workflows)(?:\/|$)/.test(path) || path === "/";
   }
   if (path === "/api/auth/session") return method === "GET";
+  if (path === "/api/organic-posts") return method === "GET";
   if (/^\/api\/(?:campaigns|replies|social-campaigns|creatives|ads|brands|marketing-calendar|seo|alerts)(?:\/|$)/.test(path)) return true;
   if (path === "/api/platform") return method === "GET";
   if (path === "/api/providers/status" || path === "/api/providers/company-readiness") return method === "GET";
