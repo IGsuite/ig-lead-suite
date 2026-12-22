@@ -24,3 +24,11 @@ Meta, TikTok and Google retain their existing dated reporting surfaces and acces
 Six new tests cover entity/campaign/channel/program isolation, exact New York date boundaries, invalid dates, event deduplication, contact counts, grouped programs, costs, reply-only lead timelines and the history limit. The full 131-test suite passes. Type checking and targeted ESLint pass. The production compilation succeeded but the CLI also flagged the installed Next.js version with a security advisory; address that separately before production promotion.
 
 No ads or campaigns were activated during implementation. Production deployment remains separate from the code/preview review.
+
+## Hosted preview validation
+
+An expired preview database connection prevented sign-in before password validation. The owner approved a separate Neon data branch and its branch-scoped Vercel connection. Production data was not modified by the repair. The reporting preview explicitly disables message sending and inbox replies. Its database is a point-in-time test copy, not a live reporting feed.
+
+Authenticated browser checks covered company-specific program catalogs (including orthodontic services), company/program/channel/campaign filtering, invalid date ranges, campaign CSV download/readback, grouped comparisons, campaign-to-contact drill-down, individual lead outcomes and activity timeline, social connection/error states, and existing detailed reports/cost tools. Dashboard totals were independently matched to the isolated database for the same New York date range. Application attribution remains unavailable and no account-level social totals are guessed into program results.
+
+The hosted visual check exposed the project's Tailwind Turbopack loader not exporting CSS-module class mappings. Dashboard styling now uses explicitly prefixed global classes. Local color variables keep the inherited detailed-report tools readable even when the surrounding application uses dark mode.
