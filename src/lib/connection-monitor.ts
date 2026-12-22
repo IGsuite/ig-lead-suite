@@ -7,6 +7,7 @@ import { N8N_CREDENTIAL_KEY, n8nConfigSchema } from "@/lib/n8n-connection";
 import { TIKTOK_REPORT_KEY, tiktokStoredSchema,tiktokBindingFor, fetchTiktokReport } from "@/lib/tiktok-reporting";
 import { companyEmailReadiness, companySmsReadiness } from "@/lib/go-live-providers";
 import { credentialHealth, reportHealth, connectionEventChange, DAY, type ConnectionFinding } from "@/lib/connection-health";
+import {syncMetaOrganic} from "@/lib/meta-organic-store";
 
 /** Only existing company mappings and fixed read-only provider endpoints are used.
  * No login passwords are opened, no credentials renewed, and no dispatch functions run. */
@@ -70,6 +71,7 @@ export async function monitorConnections(now = new Date()) {
             }
           }
           add(kind,item,title,health);
+          try{await syncMetaOrganic(entityId,"connection-monitor",now);}catch{add("organic","facebook","Direct organic posts and results",{state:"action_needed",detail:"Direct Meta post checks could not save. Review Organic calendar and the company connection."});}
         } else if (kind === "google") {
           integrationCompany.parse(entityId);
           const config = googleReportConfigSchema.parse(raw);if((config.entityId||"abstract")!==entityId)throw Error("Wrong company record");const validity = credentialHealth(config,now);

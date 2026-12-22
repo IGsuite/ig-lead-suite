@@ -26,12 +26,13 @@ export type OrganicObservation = z.infer<typeof organicPostInput>;
 export const organicIdentity = (p: Pick<OrganicObservation, "entityId"|"platform"|"accountId"|"creativeId">) =>
   JSON.stringify([p.entityId, p.platform, p.accountId, p.creativeId]);
 
-/** A manual calendar check never establishes automatic provider syncing. */
+/** Only server-verified provider evidence establishes an automatically reconciled record. */
 export function organicFreshness(p: { observedAt: Date|string; evidence: string; status: string }, now = Date.now()) {
   const age = now - new Date(p.observedAt).getTime();
   const tracked = !["draft", "cancelled"].includes(p.status);
-  const stale = tracked && (age > 48*3600_000 || age < -300_000 || !Number.isFinite(age));
-  return {automaticSync: false, verification: p.evidence, stale,
+  const automaticSync=p.evidence==="provider_api";
+  const stale = tracked && (age > (automaticSync?45*60_000:48*3600_000) || age < -300_000 || !Number.isFinite(age));
+  return {automaticSync, verification: p.evidence, stale,
     needsAttention: p.status === "failed" || p.status === "unknown" || stale,
-    detail: "Observation only; a provider refresh adapter is required for automatic reconciliation."};
+    detail: automaticSync?"Exact provider identity verified; inspect the direct provider feed for its latest successful check.":"Manual observation. Linking requires an exact provider ID or a unique exact caption and publication time."};
 }
