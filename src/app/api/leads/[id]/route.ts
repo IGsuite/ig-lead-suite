@@ -33,7 +33,7 @@ export async function GET(
 
   const campaignsTouched = data.campaigns.filter((c) => {
     if (!canAccessEntity(session, c.brandId)) return false;
-    return data.sendEvents?.some(
+    return replies.some(r => r.campaignId === c.id) || data.sendEvents?.some(
       (e) => e.leadId === lead.id && e.campaignId === c.id,
     );
   });

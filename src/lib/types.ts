@@ -520,6 +520,8 @@ export interface LeadPoolSummary {
   rollups: {brandId:string;source:string;channel:ChannelFilter;offered:number;phoneCapable:number;emailCapable:number;conversions:number;costCents:number}[];
 }
 export interface PlatformData {
+  /** The Neon platform payload contains at most 20,000 recent send events. */
+  reportCoverage?: { sendHistoryLimited: boolean };
   currentUser?: {role:string; workspace?:{owner:boolean;canWrite:boolean;entityId:string|null}} | null;
   leadSummary?: LeadPoolSummary;
   version: number;
