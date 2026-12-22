@@ -29,6 +29,7 @@ export const metaConnectInput = z.object({
   appSecret: z.string().trim().regex(/^[a-fA-F0-9]{32}$/),
   adAccountId: metaAssetId.optional(),
 }).strict();
+export const metaRenewInput=z.object({entityId:integrationCompany,action:z.literal("renew"),revision:z.number().int().min(0),accessToken:z.string().trim().min(40).max(8000),approvedScope:z.literal("meta_reporting_only")}).strict();
 const amount = z.union([z.string().regex(/^\d+(?:\.\d+)?$/), z.number().finite().nonnegative()]).transform(Number);
 export const metaSnapshotSchema = z.object({
   checkedAt: z.iso.datetime(), expiresAt: z.iso.datetime(),
@@ -123,7 +124,7 @@ export async function verifyMetaReporting(
   return metaSnapshotSchema.parse({ checkedAt: now.toISOString(), expiresAt: new Date(expiry).toISOString(), page: pageResult.data, instagram, adAccount, report, permissions: token.scopes });
 }
 
-export function publicMetaState(stored: MetaStored | null, revision: number, now = new Date()) {
+export function publicMetaState<T extends Pick<MetaStored,"revoked"|"snapshot"|"lastFailureAt">>(stored: T | null, revision: number, now = new Date()) {
   return {
     state: !stored ? "not_connected" : stored.revoked ? "disconnected" : Date.parse(stored.snapshot.expiresAt) <= now.getTime() ? "expired" : stored.lastFailureAt ? "needs_attention" : now.getTime() - Date.parse(stored.snapshot.checkedAt) > 9 * 86400_000 ? "stale" : "verified",
     revision, snapshot: stored?.revoked ? null : stored?.snapshot ?? null,

@@ -10,6 +10,8 @@ Saved schedule observations are reconciled only against the same company/platfor
 
 The Organic calendar has Saved schedules and Provider posts & results views. Its browser refreshes saved data every minute. Only a native owner can request a provider refresh; embedded requests to the refresh endpoint are denied. Connection warnings are deduplicated under the existing company alert lifecycle. No post is published, edited, cancelled or rescheduled by this feature.
 
+The same secret-free snapshot includes the schema-projected Meta account/ad report and pinned binding, so the embedded Meta reporting page also needs no vault key. Changed source revisions are shown as needing attention; overdue account reports are stale. Embedded reports never expose credential-management controls. Native owners can renew only the reporting token while preserving the existing encrypted app secret and company binding; this uses the same owner, company, same-origin and revision checks as connection replacement.
+
 Sources reviewed:
 - https://developers.facebook.com/docs/graph-api/reference/page/scheduled_posts/
 - https://developers.facebook.com/docs/graph-api/reference/page/published_posts/
