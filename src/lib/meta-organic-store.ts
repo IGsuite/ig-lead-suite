@@ -4,6 +4,7 @@ import {decryptAccountPassword,encryptAccountPassword} from "./account-vault";
 import {META_BINDINGS,META_CREDENTIAL_KEY,metaStoredSchema,type MetaStored} from "./meta-reporting";
 import {fetchMetaOrganic,matchOrganicObservations,META_ORGANIC_KEY,metaOrganicSchema,retainOrganicEvidence,type MetaOrganicReport} from "./meta-organic";
 import {connectionEventChange} from "./connection-health";
+import {metaOrganicView} from "./meta-organic-view";
 
 function binding(stored:MetaStored){return stored.entityId==="abstract"?META_BINDINGS.abstract:stored.binding;}
 function openSource(row:{encryptedValue:string},entityId:string){
@@ -16,18 +17,10 @@ function openReport(row:{encryptedValue:string}|null,entityId:string){
 }
 export async function readMetaOrganicReport(entityId:string,now=new Date()){
  const db=getPrisma();const [source,row]=await Promise.all([
-  db.companyAccountCredential.findUnique({where:{entityId_key:{entityId,key:META_CREDENTIAL_KEY}}}),
-  db.companyAccountCredential.findUnique({where:{entityId_key:{entityId,key:META_ORGANIC_KEY}}}),
+  db.companyAccountCredential.findUnique({where:{entityId_key:{entityId,key:META_CREDENTIAL_KEY}},select:{revision:true}}),
+  db.organicProviderSnapshot.findUnique({where:{entityId}}),
  ]);
- if(!source)return {automaticRefreshEnabled:false,report:null,detail:"This company needs its own verified Meta read connection."};
- const stored=openSource(source,entityId),scope=binding(stored)!;let report=openReport(row,entityId);
- if(report&&(report.pageId!==scope.pageId||report.instagramId!==(stored.snapshot.instagram?.id??null)))report=null;
- const enabled=!stored.revoked&&Date.parse(stored.snapshot.expiresAt)>now.getTime();
- if(report)for(const section of [report.facebook,report.facebookScheduled,report.instagram]){
-  if(!enabled){section.state="needs_access";section.detail="Meta access is disconnected or expired. These are dated saved records.";}
-  else if(section.state==="verified"&&(!section.lastSuccessfulAt||now.getTime()-Date.parse(section.lastSuccessfulAt)>45*60_000)){section.state="stale";section.detail="The provider check is overdue. Last successful records are retained; check background monitoring.";}
- }
- return {automaticRefreshEnabled:enabled,report,detail:enabled?"Direct Meta reads run in the existing 15-minute native connection check. The embedded service runs no background worker.":"Renew this company's existing Meta read access to resume automatic checks."};
+ return metaOrganicView(entityId,source,row,now);
 }
 
 /** Provider network reads finish before the short database transaction; source rotation is checked again under lock. */
@@ -49,6 +42,11 @@ export async function syncMetaOrganic(entityId:string,actor="connection-monitor"
   const report=retainOrganicEvidence(next,previous);
   const encryptedValue=encryptAccountPassword(JSON.stringify(report),entityId,META_ORGANIC_KEY);
   await tx.companyAccountCredential.upsert({where,create:{id:randomUUID(),entityId,key:META_ORGANIC_KEY,encryptedValue,updatedBy:actor},update:{encryptedValue,updatedBy:actor,revision:{increment:1}}});
+  // Explicit schema projection excludes provider tokens and app secrets. The embedded service
+  // reads this report without receiving the native vault key or making provider calls.
+  const publicReport=metaOrganicSchema.parse(report);
+  const reportData={sourceRevision:source.revision,expiresAt:new Date(stored.snapshot.expiresAt),report:publicReport};
+  await tx.organicProviderSnapshot.upsert({where:{entityId},create:{entityId,...reportData},update:reportData});
   const freshPosts=[next.facebook,next.facebookScheduled,next.instagram].filter(s=>s.state==="verified").flatMap(s=>s.posts);
   const observations=await tx.organicPost.findMany({where:{entityId,platform:{in:["facebook","instagram"]}}});
   let matched=0;
