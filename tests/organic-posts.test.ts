@@ -29,4 +29,14 @@ test("the command center can read the register but cannot use it as a write or p
   assert.equal(workspaceRequestAllowed(grant,"/api/organic-posts","GET"),true);
   for(const method of ["POST","PUT","PATCH","DELETE"])assert.equal(workspaceRequestAllowed(grant,"/api/organic-posts",method),false);
   assert.equal(workspaceRequestAllowed(grant,"/api/organic-posts/publish","POST"),false);
+  assert.equal(workspaceRequestAllowed(grant,"/api/organic-posts/sync","POST"),false);
+});
+
+test("provider-linked records become stale after a missed refresh and manual records keep their own evidence",()=>{
+ const now=Date.parse("2026-12-22T20:00:00Z");
+ const current={...row,observedAt:new Date(now-15*60_000).toISOString(),evidence:"provider_api"};
+ assert.equal(organicFreshness(current,now).automaticSync,true);
+ assert.equal(organicFreshness(current,now).stale,false);
+ assert.equal(organicFreshness(current,now+31*60_000).stale,true);
+ assert.equal(organicFreshness({...current,evidence:"manual_provider_review"},now).automaticSync,false);
 });
