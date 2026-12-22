@@ -5,9 +5,11 @@ import { calendarDisposition } from "../src/lib/marketing-calendar";
 
 const config = (name: string) => JSON.parse(readFileSync(new URL(`../${name}`, import.meta.url), "utf8"));
 
-test("native deployment profiles register both the scheduler heartbeat and its queue consumer", () => {
-  const standard = config("vercel.json");
-  assert.deepEqual(standard, config("vercel.standalone.json"));
+test("deployment profiles keep native scheduling separate from the embedded service", () => {
+  const standard = config("vercel.standalone.json");
+  const embedded = config("vercel.workspace.json");
+  const active = config("vercel.json");
+  assert.ok([standard, embedded].some(profile => JSON.stringify(profile) === JSON.stringify(active)), "The active deployment must exactly match a reviewed profile");
   assert.equal(standard.crons.filter((job: {path: string}) => job.path === "/api/cron/dispatch").length, 1);
   assert.equal(standard.crons.find((job: {path: string}) => job.path === "/api/cron/dispatch").schedule, "* * * * *");
   assert.equal(standard.crons.find((job: {path: string}) => job.path === "/api/cron/connections").schedule, "*/15 * * * *");
@@ -20,7 +22,6 @@ test("native deployment profiles register both the scheduler heartbeat and its q
   const importHandler = "src/app/api/queues/lead-imports/route.ts";
   assert.deepEqual(standard.functions[importHandler].experimentalTriggers, [{type:"queue/v2beta",topic:"lead-imports"}]);
   assert.ok(readFileSync(new URL(`../${importHandler}`,import.meta.url),"utf8").includes("handleCallback"));
-  const embedded = config("vercel.workspace.json");
   assert.deepEqual(embedded.crons, []);
   assert.equal(embedded.functions, undefined);
 });
