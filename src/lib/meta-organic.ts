@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { z } from "zod";
-import { verifyMetaReporting, type MetaStored } from "./meta-reporting";
+import { verifyMetaReporting, metaBindingSchema, metaSnapshotSchema, type MetaStored } from "./meta-reporting";
 
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable();
 const id = z.string().regex(/^\d+(?:_\d+)?$/).max(100);
@@ -20,6 +20,7 @@ export const providerSectionSchema = z.object({
 });
 export const metaOrganicSchema = z.object({
   entityId: z.string(), checkedAt: date, source: z.literal("meta_direct"), pageId: z.string().regex(/^\d+$/), instagramId: z.string().regex(/^\d+$/).nullable(), instagramInsightsAccess:z.boolean(),
+  connection:z.object({binding:metaBindingSchema,snapshot:metaSnapshotSchema,revoked:z.boolean(),lastFailureAt:date.optional()}).optional(),
   facebook: providerSectionSchema, facebookScheduled: providerSectionSchema,
   instagram: providerSectionSchema,
 });
