@@ -64,7 +64,9 @@ export function MetaReportingWorkspace({ entityId }: { entityId: string }) {
       {data.sharedReport&&<p className="text-sm">Saved results update from the native connection monitor every 15 minutes. This view reloads every minute. Credential changes and live refreshes are available to the owner in Lead Suite.</p>}
       {data.supported === false && <p className="text-sm">This company’s Meta accounts still need to be confirmed in Company setup.</p>}
       {snapshot && <>
-        <p className="text-sm">Access last checked: {new Date(snapshot.checkedAt).toLocaleString()}. Expires: {new Date(snapshot.expiresAt).toLocaleString()}.</p>
+        <p className="text-sm">Access last checked: {new Date(snapshot.checkedAt).toLocaleString()}. Effective access ends: {new Date(snapshot.expiresAt).toLocaleString()}.</p>
+        {snapshot.tokenExpiresAt&&<p className="text-sm">Token expiry: {new Date(snapshot.tokenExpiresAt).toLocaleString()}. Meta data-access deadline: {snapshot.dataAccessExpiresAt?new Date(snapshot.dataAccessExpiresAt).toLocaleString():"No separate deadline returned"}.</p>}
+        {snapshot.tokenExpiresAt&&snapshot.dataAccessExpiresAt&&Date.parse(snapshot.dataAccessExpiresAt)<Date.parse(snapshot.tokenExpiresAt)&&<p role="status" className="rounded-lg border p-3 text-sm">Meta data access ends before this token expires. A replacement token alone may not extend that separate permission deadline. The earlier date remains the effective access limit.</p>}
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div><dt className="text-[color:var(--ink-muted)]">Facebook Page</dt><dd>{snapshot.page.name} · {snapshot.page.id}</dd></div>
           <div><dt className="text-[color:var(--ink-muted)]">Instagram account</dt><dd>{snapshot.instagram ? `@${snapshot.instagram.username}` : "Not verified through this connection"}</dd></div>
