@@ -6,6 +6,7 @@ import { canAccessEntity, isAdminSession } from "@/lib/acl";
 import { getPrisma } from "@/lib/db";
 import { organicPostInput, organicFreshness } from "@/lib/organic-posts";
 import { MARKETING_RELEASE } from "@/lib/marketing-release";
+import {readMetaOrganicReport} from "@/lib/meta-organic-store";
 
 export const runtime = "nodejs";
 const headers = {"Cache-Control":"no-store, private"};
@@ -14,15 +15,17 @@ const json = (body:unknown,status=200) => NextResponse.json(body,{status,headers
 export async function GET(request:Request) {
   const denied=await requireApiSession(); if(denied)return denied;
   const entityId=new URL(request.url).searchParams.get("entityId");
-  if(!entityId||!canAccessEntity(await getSession(),entityId))return json({error:"Company access required"},403);
+  const session=await getSession();
+  if(!entityId||!canAccessEntity(session,entityId))return json({error:"Company access required"},403);
   try {
     const db=getPrisma();
     const company=await db.entity.findUnique({where:{id:entityId},select:{id:true,name:true}});
     if(!company)return json({error:"Company not found"},404);
-    const [posts,seoAlerts,connectionAlerts]=await Promise.all([
+    const [posts,seoAlerts,connectionAlerts,provider]=await Promise.all([
       db.organicPost.findMany({where:{entityId},orderBy:[{scheduledAt:"asc"},{id:"asc"}],take:501}),
       db.seoAlert.findMany({where:{entityId,acknowledgedAt:null},select:{id:true,createdAt:true},orderBy:{createdAt:"desc"},take:100}),
       db.companySetupEvent.findMany({where:{entityId,acknowledgedAt:null,OR:[{id:{startsWith:"connection:"}},{id:{startsWith:"delivery:"}}]},select:{id:true,createdAt:true},orderBy:{createdAt:"desc"},take:100}),
+      readMetaOrganicReport(entityId),
     ]);
     const rows=posts.slice(0,500).map(p=>({...p,freshness:organicFreshness(p)}));
     const q=encodeURIComponent(entityId);
@@ -30,8 +33,9 @@ export async function GET(request:Request) {
       posts:rows,truncated:posts.length>500,
       alerts:[...rows.filter(p=>p.freshness.needsAttention).map(p=>({id:`organic:${p.id}`,kind:"organic",postId:p.id,observedAt:p.observedAt})),...seoAlerts.map(p=>({...p,kind:"seo"})),...connectionAlerts.map(p=>({...p,kind:"connection"}))],
       links:{posts:`/social?entity=${q}&platform=organic`,reports:`/reports?brandId=${q}`,alerts:"/alerts",metaReport:`/api/integrations/meta?entityId=${q}`,tiktokReport:`/api/integrations/tiktok-report?entityId=${q}`,googleReport:`/api/integrations/google-ads-report?entityId=${q}`,seo:`/social?entity=${q}&platform=seo`},
-      publishingEnabled:false,paidAdsEnabled:false,providerReconciliationEnabled:false,
-      notice:"This read-only register does not publish, cancel, reschedule, fetch provider metrics or acknowledge alerts. Report connections have their own freshness checks."});
+      provider,canRefresh:!session?.workspace&&isAdminSession(session),
+      publishingEnabled:false,paidAdsEnabled:false,providerReconciliationEnabled:provider.automaticRefreshEnabled&&!!provider.report,
+      notice:"Direct provider reads update supported posts and results. Unmatched observations remain manual. No publishing or paid-ad actions run here."});
   } catch {return json({error:"Organic register unavailable. Check the reviewed database migration and matching application releases."},503);}
 }
 
