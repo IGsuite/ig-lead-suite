@@ -1,4 +1,5 @@
 "use client";
+import {useCompanyIdentity} from "@/components/company-appearance";
 
 import { suiteFetch as fetch } from "@/lib/suite-url";
 import { useEffect, useState } from "react";
@@ -9,6 +10,7 @@ import type { TiktokSnapshot } from "@/lib/tiktok-reporting";
 type State = { company?:string;binding?:{accountId:string;username:string};supported?: boolean; isAdmin?: boolean; vaultConfigured?: boolean; state: string; revision: number; snapshot: TiktokSnapshot | null; automaticRefreshEnabled?: boolean };
 const labels: Record<string,string> = { not_connected:"Reporting not connected", disconnected:"Disconnected", verified:"Reporting verified", needs_attention:"Connection needs attention", stale:"Report needs refreshing", needs_setup:"Company setup needed" };
 export function TiktokReportingWorkspace({ entityId }: { entityId: string }) {
+  useCompanyIdentity(entityId);
   const [data,setData] = useState<State|null>(null), [error,setError] = useState(""), [notice,setNotice] = useState("");
   const [busy,setBusy] = useState(false), [apiKey,setApiKey] = useState(""), [approved,setApproved] = useState(false);
   const [accountId,setAccountId]=useState(""),[username,setUsername]=useState("");
@@ -16,7 +18,7 @@ export function TiktokReportingWorkspace({ entityId }: { entityId: string }) {
     const controller = new AbortController();
     void fetch(`/api/integrations/tiktok-report?entityId=${encodeURIComponent(entityId)}`, {cache:"no-store",signal:controller.signal}).then(async r => {
       const result = await r.json(); if (!r.ok) throw Error(result.error || "Could not load TikTok reporting.");
-      if (!controller.signal.aborted) {setData(result);setAccountId(result.binding?.accountId||"");setUsername(result.binding?.username||"");}
+      if (!controller.signal.aborted) {setData(result);setAccountId(result.binding?.accountId||"");setUsername(result.binding?.username||(entityId==='bankable-credit'?'bankablecredit':""));}
     }).catch(e => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Could not load TikTok reporting."); });
     return () => controller.abort();
   },[entityId]);

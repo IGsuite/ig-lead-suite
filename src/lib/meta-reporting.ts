@@ -13,6 +13,12 @@ export const META_BINDINGS = {
   },
 } as const;
 export const META_CREDENTIAL_KEY = "internal_meta_reporting_v1";
+// Public business assets confirmed in Bankable's Facebook/Instagram settings.
+// Credentials and provider ownership still require a live check before connecting.
+export const BANKABLE_META_BINDING = {
+  appId: "1644892387181144", businessId: "2962381184130924",
+  pageId: "1458590770678845", instagramId: "17841416960878757",
+} as const;
 const graphOrigin = "https://graph.facebook.com/v26.0/";
 export const metaAssetId = z.string().regex(/^\d{8,32}$/);
 export const metaBindingSchema=z.object({appId:metaAssetId,businessId:metaAssetId,pageId:metaAssetId,instagramId:metaAssetId.optional(),adAccountId:metaAssetId.optional()}).strict();
@@ -68,6 +74,7 @@ export async function verifyMetaReporting(
   fetcher: typeof fetch = fetch, now = new Date(),
 ): Promise<MetaSnapshot> {
   const binding:MetaBinding|undefined = input.entityId==='abstract'?META_BINDINGS.abstract:input.binding;
+  if(input.entityId==='bankable-credit'&&(!binding||Object.entries(BANKABLE_META_BINDING).some(([key,value])=>binding[key as keyof MetaBinding]!==value)))fail("Use Bankable Credit's confirmed business portfolio, Page, Instagram and Lead Suite app mapping.");
   if(input.entityId==='abstract'&&input.binding&&Object.entries(input.binding).some(([k,v])=>META_BINDINGS.abstract[k as keyof typeof META_BINDINGS.abstract]!==v))fail("Abstract's existing verified mapping cannot be replaced here.");
   if(input.entityId!=='abstract'&&binding&&[binding.pageId,binding.instagramId,binding.adAccountId,input.adAccountId].filter(Boolean).some(id=>[META_BINDINGS.abstract.pageId,META_BINDINGS.abstract.instagramId,META_BINDINGS.abstract.adAccountId].some(reserved=>reserved===id)))fail('This asset is reserved for another company.');
   if (!binding) fail("This company has no verified Meta asset mapping yet.");

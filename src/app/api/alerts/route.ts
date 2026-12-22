@@ -10,15 +10,17 @@ export async function GET(){
   const session=await getSession(),db=getPrisma();
   const companies=(await db.entity.findMany({select:{id:true,name:true}})).filter(c=>canAccessEntity(session,c.id));
   const where={entityId:{in:companies.map(c=>c.id)}};
-  const [seo,setup,needsOwner,monitorRuns]=await Promise.all([
+  const [seo,setup,needsOwner,monitorRuns,organic]=await Promise.all([
     db.seoAlert.findMany({where:{...where,acknowledgedAt:null},orderBy:{createdAt:"desc"},take:100}),
     db.companySetupEvent.findMany({where:{...where,itemKey:{in:activeSetupKeys},acknowledgedAt:null,...(session?.role==="setup"?{NOT:{id:{startsWith:"delivery:"}}}:{})},orderBy:{createdAt:"desc"},take:100}),
     db.companySetupItem.count({where:{...where,key:{in:activeSetupKeys},status:"needs_owner"}}),
     db.companySetupEvent.findMany({where:{...where,id:{startsWith:"connection-monitor:"}},select:{entityId:true,createdAt:true}}),
+    session?.role==="setup"?Promise.resolve([]):db.organicPost.findMany({where:{...where,OR:[{status:{in:["failed","unknown"]}},{status:{in:["scheduled","published"]},observedAt:{lt:new Date(Date.now()-48*3600_000)}}]},select:{id:true,entityId:true,status:true,observedAt:true},orderBy:{observedAt:"asc"},take:100}),
   ]);
   const items=[...seo.map(a=>({...a,kind:"seo",href:session?.role==="setup"?`/company-setup?entity=${encodeURIComponent(a.entityId)}`:`/social?entity=${encodeURIComponent(a.entityId)}&platform=seo`})),
     ...setup.map(a=>({...a,kind:a.id.startsWith("connection:")?"connection":a.id.startsWith("delivery:")?"delivery":"setup",href:a.id.startsWith("delivery:")?`/campaigns?brandId=${encodeURIComponent(a.entityId)}&channel=${a.itemKey}&inspect=${encodeURIComponent(a.id.slice(9))}`:`/company-setup?entity=${encodeURIComponent(a.entityId)}#${a.itemKey}`})),
-    ...monitorRuns.filter(r=>Date.now()-r.createdAt.getTime()>48*3600_000).map(r=>({id:`monitor-stale:${r.entityId}`,entityId:r.entityId,kind:"connection",message:"Connection monitoring has not completed for over 48 hours. Ask the owner to check the scheduler; current connection health is unknown.",href:`/company-setup?entity=${encodeURIComponent(r.entityId)}`,createdAt:r.createdAt,canAcknowledge:false}))
+    ...monitorRuns.filter(r=>Date.now()-r.createdAt.getTime()>48*3600_000).map(r=>({id:`monitor-stale:${r.entityId}`,entityId:r.entityId,kind:"connection",message:"Connection monitoring has not completed for over 48 hours. Ask the owner to check the scheduler; current connection health is unknown.",href:`/company-setup?entity=${encodeURIComponent(r.entityId)}`,createdAt:r.createdAt,canAcknowledge:false})),
+    ...organic.map(r=>({id:`organic:${r.id}`,entityId:r.entityId,kind:"organic",message:r.status==="failed"?"An organic post was recorded as failed. Review its provider status.":"An organic post needs a provider status recheck; its current publication state is not confirmed.",href:`/social?entity=${encodeURIComponent(r.entityId)}&platform=organic`,createdAt:r.observedAt,canAcknowledge:false}))
   ].sort((a,b)=>b.createdAt.getTime()-a.createdAt.getTime());
   const monitoring=companies.map(c=>({entityId:c.id,lastCheckedAt:monitorRuns.find(r=>r.entityId===c.id)?.createdAt??null}));
   return NextResponse.json({companies,items,needsOwner,monitoring},{headers});

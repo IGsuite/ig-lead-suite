@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="510" height="118" viewBox="0 0 510 118" role="img" aria-labelledby="title desc">
+<title id="title">Venture Business Capital</title><desc id="desc">A light, precisely spaced geometric Venture wordmark with clean monoline letterforms.</desc>
+<g transform="translate(0 27)"><rect x="1.5" y="1.5" width="57" height="57" rx="4" fill="none" stroke="#194b36" stroke-width="1"/><g fill="none" stroke="#194b36" stroke-width="1.4" stroke-linecap="square"><path d="M9 20 14 39 19 20 M25 39V20h4c8 0 8 9 0 9h-4m4 0c9 0 9 10 0 10h-4 M50 22c-10-9-14 24 0 15"/></g></g><g transform="translate(87 0)"><g fill="none" stroke="#194b36" stroke-width="2.4" stroke-linecap="square" stroke-linejoin="miter">
+<path d="M12 17 30 69 48 17"/>
+<path d="M101 17H70V69H101M70 42H97"/>
+<path d="M125 69V17L159 69V17"/>
+<path d="M182 17H220M201 17V69"/>
+<path d="M243 17V51C243 75 279 75 279 51V17"/>
+<path d="M305 69V17H324C348 17 348 43 324 43H305M324 43 346 69"/>
+<path d="M400 17H369V69H400M369 42H396"/>
+</g>
+<text x="57" y="105" fill="#194b36" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="400" letter-spacing="5" textLength="302" lengthAdjust="spacing">BUSINESS CAPITAL</text>
+</g></svg>

@@ -8,7 +8,7 @@ import { getSession } from "@/lib/auth";
 import { canAccessEntity } from "@/lib/acl";
 import { getPrisma, isNeonConfigured } from "@/lib/db";
 import { accountVaultConfigured, decryptAccountPassword, encryptAccountPassword } from "@/lib/account-vault";
-import { META_BINDINGS, META_CREDENTIAL_KEY, MetaReportingError, metaConnectInput, metaStoredSchema, publicMetaState, verifyMetaReporting, type MetaStored } from "@/lib/meta-reporting";
+import { BANKABLE_META_BINDING, META_BINDINGS, META_CREDENTIAL_KEY, MetaReportingError, metaConnectInput, metaStoredSchema, publicMetaState, verifyMetaReporting, type MetaStored } from "@/lib/meta-reporting";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "no-store, private", Pragma: "no-cache" };
@@ -26,7 +26,7 @@ export async function GET(request: Request) {
   if (!isNeonConfigured()) return json({ error: "Connect the existing CRM database before setting up Meta reporting." }, 503);
   try {
     const { row, stored } = await record(entityId);
-    return json({ entityId, supported: true, company: integrationCompanyNames[integrationCompany.parse(entityId)], binding: stored?.binding||(entityId==='abstract'?META_BINDINGS.abstract:null), isAdmin: canManageIntegration(session,entityId), vaultConfigured: accountVaultConfigured(), ...publicMetaState(stored, row?.revision ?? 0) });
+    return json({ entityId, supported: true, company: integrationCompanyNames[integrationCompany.parse(entityId)], binding: stored?.binding||(entityId==='abstract'?META_BINDINGS.abstract:entityId==='bankable-credit'?BANKABLE_META_BINDING:null), isAdmin: canManageIntegration(session,entityId), vaultConfigured: accountVaultConfigured(), ...publicMetaState(stored, row?.revision ?? 0) });
   } catch { return json({ error: "The protected Meta connection record could not be opened. Ask the owner to check account storage." }, 503); }
 }
 

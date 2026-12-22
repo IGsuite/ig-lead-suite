@@ -10,6 +10,7 @@ export function usePlatform(options?: { omitLeads?: boolean }) {
   const [data, setData] = useState<PlatformData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [loadedAt, setLoadedAt] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -21,6 +22,7 @@ export function usePlatform(options?: { omitLeads?: boolean }) {
         storageMode?: string;
       };
       setData(json);
+      setLoadedAt(new Date().toISOString());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -32,5 +34,5 @@ export function usePlatform(options?: { omitLeads?: boolean }) {
     void Promise.resolve().then(refresh);
   }, [refresh]);
 
-  return { data, loading, error, refresh };
+  return { data, loading, error, refresh, loadedAt };
 }

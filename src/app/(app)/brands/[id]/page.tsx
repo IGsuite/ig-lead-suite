@@ -1,4 +1,5 @@
 "use client";
+import {useCompanyIdentity} from "@/components/company-appearance";
 
 import { suiteFetch as fetch } from "@/lib/suite-url";
 
@@ -60,6 +61,7 @@ type BrandPayload = {
 
 function BrandWorkspaceInner() {
   const params = useParams<{ id: string }>();
+  useCompanyIdentity(params.id);
   const [payload, setPayload] = useState<BrandPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

@@ -1,4 +1,5 @@
 "use client";
+import {useCompanyIdentity} from "@/components/company-appearance";
 
 import { suiteFetch as fetch } from "@/lib/suite-url";
 import Link from "next/link";
@@ -16,6 +17,7 @@ const panel = "rounded-xl border border-[color:var(--ink-border)] bg-[color:var(
 const field = "rounded-lg border border-[color:var(--ink-border)] bg-[color:var(--panel)] p-2";
 
 export function MetaReportingWorkspace({ entityId }: { entityId: string }) {
+  useCompanyIdentity(entityId);
   const [data, setData] = useState<Connection | null>(null), [error, setError] = useState("");
   const [busy, setBusy] = useState(false), [notice, setNotice] = useState("");
   const [accessToken, setAccessToken] = useState(""), [appSecret, setAppSecret] = useState(""), [adAccountId, setAdAccountId] = useState(""), [approved, setApproved] = useState(false);

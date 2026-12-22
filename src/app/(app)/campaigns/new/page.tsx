@@ -1,4 +1,5 @@
 "use client";
+import {useCompanyIdentity} from "@/components/company-appearance";
 
 import { suiteFetch as fetch } from "@/lib/suite-url";
 
@@ -48,6 +49,7 @@ function CampaignBuilderInner() {
     searchParams.get("brandId") || "abstract",
   );
   const brandId = data?.currentUser?.workspace?.entityId || selectedEntity;
+  useCompanyIdentity(brandId);
   const initialChannel: CampaignChannel =
     searchParams.get("channel") === "email" ? "email" : "sms";
   const [channel, setChannel] = useState<CampaignChannel>(initialChannel);

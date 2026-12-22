@@ -28,6 +28,7 @@ import type {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { LeadSmsConsent } from "@/components/lead-sms-consent";
+import { LeadPerformanceResults } from "@/components/lead-performance-results";
 
 type LeadDetailPayload = {
   lead: Lead;
@@ -128,6 +129,7 @@ export default function LeadDetailPage() {
       )}
 
       <LeadSmsConsent lead={lead} brands={payload.brands} onChange={load} />
+      <LeadPerformanceResults leadId={lead.id} brands={payload.brands} campaigns={campaigns} sendEvents={sendEvents} replies={replies} />
 
       <div className="mb-6 grid gap-4 lg:grid-cols-3 animate-rise">
         <section className="rounded-2xl border border-[color:var(--ink-border)] bg-[color:var(--panel)] p-5 lg:col-span-1">
