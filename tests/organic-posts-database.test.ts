@@ -13,6 +13,9 @@ test("organic migration applies to the existing schema and prevents duplicate id
     assert.ok(indexes.rows.some(r=>r.indexname.includes("creativeId")));
     assert.ok(indexes.rows.some(r=>r.indexname.includes("providerPostId")));
     await db.exec(`INSERT INTO "Entity" (id,name,"shortName",focus,programs,domain,"sendingSubdomain","websiteUrl",crm,status,"phoneNumbers","tenDlcStatus","emailAuthStatus","updatedAt") VALUES ('fixture','Fixture','FX','test',ARRAY[]::text[],'example.invalid','mail.example.invalid','https://example.invalid','custom','setup',ARRAY[]::text[],'not_started','missing',NOW())`);
+    await assert.rejects(db.query(`INSERT INTO "OrganicProviderSnapshot" ("entityId","sourceRevision","expiresAt","report","updatedAt") VALUES ('missing',1,NOW(),'{}',NOW())`),/foreign key/i);
+    await db.query(`INSERT INTO "OrganicProviderSnapshot" ("entityId","sourceRevision","expiresAt","report","updatedAt") VALUES ('fixture',1,NOW(),'{}',NOW())`);
+    await assert.rejects(db.query(`INSERT INTO "OrganicProviderSnapshot" ("entityId","sourceRevision","expiresAt","report","updatedAt") VALUES ('fixture',2,NOW(),'{}',NOW())`),/unique/i);
     const insert=`INSERT INTO "OrganicPost" ("id","entityId","creativeId","platform","accountId","program","campaign","caption","assetIds","status","observedAt","evidence","updatedAt","providerPostId") VALUES ($1,'fixture',$2,'instagram','account','HELOC','review','copy',ARRAY[]::text[],'draft',NOW(),'manual_provider_review',NOW(),$3)`;
     await db.query(insert,['one','creative-one','provider-one']);
     await assert.rejects(db.query(insert,['two','creative-one','provider-two']),/unique/i);

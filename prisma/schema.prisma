@@ -168,6 +168,7 @@ model Entity {
   socialCampaigns  SocialCampaign[]
   socialConnections SocialConnection[]
   organicPosts OrganicPost[]
+  organicProviderSnapshot OrganicProviderSnapshot?
   sendEvents       LeadSendEvent[]
   seoProject       SeoProject?
   seoReports       SeoReport[]
@@ -604,6 +605,16 @@ model SocialConnection {
 }
 
 /// Observation register only. No publishing worker consumes these rows.
+/// Secret-free provider reports, shared with the company-scoped embedded workspace.
+model OrganicProviderSnapshot {
+  entityId String @id
+  entity Entity @relation(fields:[entityId], references:[id], onDelete:NoAction, onUpdate:NoAction)
+  sourceRevision Int
+  expiresAt DateTime
+  report Json
+  updatedAt DateTime @updatedAt
+}
+
 model OrganicPost {
   id String @id
   entityId String
