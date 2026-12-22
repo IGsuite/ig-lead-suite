@@ -8,7 +8,8 @@ import { getSession } from "@/lib/auth";
 import { canAccessEntity } from "@/lib/acl";
 import { getPrisma, isNeonConfigured } from "@/lib/db";
 import { accountVaultConfigured, decryptAccountPassword, encryptAccountPassword } from "@/lib/account-vault";
-import { BANKABLE_META_BINDING, META_BINDINGS, META_CREDENTIAL_KEY, MetaReportingError, metaConnectInput, metaStoredSchema, publicMetaState, verifyMetaReporting, type MetaStored } from "@/lib/meta-reporting";
+import { BANKABLE_META_BINDING, META_BINDINGS, META_CREDENTIAL_KEY, MetaReportingError, metaConnectInput, metaRenewInput, metaStoredSchema, publicMetaState, verifyMetaReporting, type MetaStored } from "@/lib/meta-reporting";
+import {readSharedMetaConnection} from "@/lib/meta-organic-store";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "no-store, private", Pragma: "no-cache" };
@@ -25,6 +26,7 @@ export async function GET(request: Request) {
   if (!integrationCompany.safeParse(entityId).success) return json({ entityId, state: "needs_setup", supported: false, snapshot: null, publishingEnabled: false, inboxSyncEnabled: false });
   if (!isNeonConfigured()) return json({ error: "Connect the existing CRM database before setting up Meta reporting." }, 503);
   try {
+    if(session?.workspace)return json({entityId,supported:true,company:integrationCompanyNames[integrationCompany.parse(entityId)],...await readSharedMetaConnection(entityId)});
     const { row, stored } = await record(entityId);
     return json({ entityId, supported: true, company: integrationCompanyNames[integrationCompany.parse(entityId)], binding: stored?.binding||(entityId==='abstract'?META_BINDINGS.abstract:entityId==='bankable-credit'?BANKABLE_META_BINDING:null), isAdmin: canManageIntegration(session,entityId), vaultConfigured: accountVaultConfigured(), ...publicMetaState(stored, row?.revision ?? 0) });
   } catch { return json({ error: "The protected Meta connection record could not be opened. Ask the owner to check account storage." }, 503); }
@@ -32,6 +34,7 @@ export async function GET(request: Request) {
 
 const actionInput = z.discriminatedUnion("action", [
   metaConnectInput.extend({ action: z.literal("connect"), approvedScope: z.literal("meta_reporting_only") }).strict(),
+  metaRenewInput,
   z.object({ entityId: integrationCompany, action: z.enum(["refresh", "disconnect"]), revision: z.number().int().min(0) }).strict(),
 ]);
 class ChangedRecord extends Error {}
@@ -56,6 +59,7 @@ export async function POST(request: Request) {
   const raw = await request.text();
   if (Buffer.byteLength(raw) > 16000) return json({ error: "Connection request is too large." }, 413);
   let body; try { body = actionInput.parse(JSON.parse(raw)); } catch { return json({ error: "Check the connection fields and reporting permission." }, 400); }
+  if(body.action==="renew"&&session.workspace)return json({error:"Renew reporting access in the native owner workspace."},403);
   if(!canManageIntegration(session,body.entityId,true))return json({error:"Owner access to this company is required."},403);
   const actor = session?.email || "Local owner";
   if (!isNeonConfigured() || !accountVaultConfigured()) return json({ error: "Protected account storage must be configured before connecting Meta." }, 503);
@@ -68,8 +72,8 @@ export async function POST(request: Request) {
       if (!stored) return json({ error: "No Meta credential is stored." }, 404);
       await save(body.entityId, body.revision, { ...stored, accessToken: "", appSecret: "", revoked: true }, actor, "Meta reporting disconnected locally; stored token and app secret cleared. Meta-side access must be revoked in Meta separately.");
     } else {
-      if (body.action === "refresh" && (!stored || stored.revoked)) return json({ error: "Connect Meta reporting first." }, 400);
-      const input = body.action === "connect" ? body : stored!;
+      if ((body.action === "refresh"||body.action==="renew") && (!stored || stored.revoked)) return json({ error: "Connect Meta reporting first." }, 400);
+      const input = body.action === "connect" ? body : body.action==="renew"?{...stored!,accessToken:body.accessToken}:stored!;
       let snapshot;
       try { snapshot = await verifyMetaReporting(input); }
       catch (error) {

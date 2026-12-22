@@ -4,7 +4,7 @@ import {decryptAccountPassword,encryptAccountPassword} from "./account-vault";
 import {META_BINDINGS,META_CREDENTIAL_KEY,metaStoredSchema,type MetaStored} from "./meta-reporting";
 import {fetchMetaOrganic,matchOrganicObservations,META_ORGANIC_KEY,metaOrganicSchema,retainOrganicEvidence,type MetaOrganicReport} from "./meta-organic";
 import {connectionEventChange} from "./connection-health";
-import {metaOrganicView} from "./meta-organic-view";
+import {metaOrganicView,sharedMetaConnectionView} from "./meta-organic-view";
 
 function binding(stored:MetaStored){return stored.entityId==="abstract"?META_BINDINGS.abstract:stored.binding;}
 function openSource(row:{encryptedValue:string},entityId:string){
@@ -21,6 +21,14 @@ export async function readMetaOrganicReport(entityId:string,now=new Date()){
   db.organicProviderSnapshot.findUnique({where:{entityId}}),
  ]);
  return metaOrganicView(entityId,source,row,now);
+}
+
+export async function readSharedMetaConnection(entityId:string,now=new Date()){
+ const db=getPrisma();const [source,row]=await Promise.all([
+  db.companyAccountCredential.findUnique({where:{entityId_key:{entityId,key:META_CREDENTIAL_KEY}},select:{revision:true}}),
+  db.organicProviderSnapshot.findUnique({where:{entityId}}),
+ ]);
+ return sharedMetaConnectionView(entityId,source,row,now);
 }
 
 /** Provider network reads finish before the short database transaction; source rotation is checked again under lock. */
@@ -44,7 +52,7 @@ export async function syncMetaOrganic(entityId:string,actor="connection-monitor"
   await tx.companyAccountCredential.upsert({where,create:{id:randomUUID(),entityId,key:META_ORGANIC_KEY,encryptedValue,updatedBy:actor},update:{encryptedValue,updatedBy:actor,revision:{increment:1}}});
   // Explicit schema projection excludes provider tokens and app secrets. The embedded service
   // reads this report without receiving the native vault key or making provider calls.
-  const publicReport=metaOrganicSchema.parse(report);
+  const publicReport=metaOrganicSchema.parse({...report,connection:{binding:scope,snapshot:stored.snapshot,revoked:stored.revoked,...(stored.lastFailureAt?{lastFailureAt:stored.lastFailureAt}:{})}});
   const reportData={sourceRevision:source.revision,expiresAt:new Date(stored.snapshot.expiresAt),report:publicReport};
   await tx.organicProviderSnapshot.upsert({where:{entityId},create:{entityId,...reportData},update:reportData});
   const freshPosts=[next.facebook,next.facebookScheduled,next.instagram].filter(s=>s.state==="verified").flatMap(s=>s.posts);
