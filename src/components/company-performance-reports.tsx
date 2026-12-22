@@ -7,7 +7,31 @@ import {suiteFetch} from '@/lib/suite-url';
 import {performanceReport,reportDay,UNASSIGNED_PROGRAM,validReportRange} from '@/lib/performance-report';
 import {LoadingPanel,ErrorPanel} from '@/components/state-panels';
 import LegacyReports from '@/app/(app)/reports/reports-view.min.js';
-import styles from './company-performance-reports.module.css';
+import './company-performance-reports.css';
+// Explicitly scoped global classes: this project's Tailwind Turbopack loader does not export CSS-module mappings.
+const styles = {
+  "card": "company-report-card",
+  "tabs": "company-report-tabs",
+  "workspace": "company-report-workspace",
+  "notice": "company-report-notice",
+  "header": "company-report-header",
+  "eyebrow": "company-report-eyebrow",
+  "actions": "company-report-actions",
+  "filters": "company-report-filters",
+  "meta": "company-report-meta",
+  "panel": "company-report-panel",
+  "companyGrid": "company-report-companyGrid",
+  "metrics": "company-report-metrics",
+  "caption": "company-report-caption",
+  "tableScroll": "company-report-tableScroll",
+  "empty": "company-report-empty",
+  "legend": "company-report-legend",
+  "lower": "company-report-lower",
+  "barRow": "company-report-barRow",
+  "cost": "company-report-cost",
+  "status": "company-report-status",
+  "chart": "company-report-chart"
+} as const;
 
 const number=(n:number)=>n.toLocaleString('en-US');
 const currency=(n:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100);
