@@ -33,6 +33,7 @@ export const metaRenewInput=z.object({entityId:integrationCompany,action:z.liter
 const amount = z.union([z.string().regex(/^\d+(?:\.\d+)?$/), z.number().finite().nonnegative()]).transform(Number);
 export const metaSnapshotSchema = z.object({
   checkedAt: z.iso.datetime(), expiresAt: z.iso.datetime(),
+  tokenExpiresAt:z.iso.datetime().optional(),dataAccessExpiresAt:z.iso.datetime().nullable().optional(),
   page: z.object({ id: metaAssetId, name: z.string().max(300) }),
   instagram: z.object({ id: metaAssetId, username: z.string().max(100) }).nullable(),
   adAccount: z.object({ id: metaAssetId, name: z.string().max(300), currency: z.string().regex(/^[A-Z]{3}$/), accountStatus: z.number().int() }).nullable(),
@@ -121,7 +122,7 @@ export async function verifyMetaReporting(
     // Empty data is a successful report with no delivery, not a failed connection.
     if (row) report = { dateStart: row.date_start, dateStop: row.date_stop, impressions: row.impressions, clicks: row.clicks, reach: row.reach, spend: row.spend };
   }
-  return metaSnapshotSchema.parse({ checkedAt: now.toISOString(), expiresAt: new Date(expiry).toISOString(), page: pageResult.data, instagram, adAccount, report, permissions: token.scopes });
+  return metaSnapshotSchema.parse({ checkedAt: now.toISOString(), expiresAt: new Date(expiry).toISOString(), tokenExpiresAt:new Date(token.expires_at*1000).toISOString(), dataAccessExpiresAt:token.data_access_expires_at?new Date(token.data_access_expires_at*1000).toISOString():null, page: pageResult.data, instagram, adAccount, report, permissions: token.scopes });
 }
 
 export function publicMetaState<T extends Pick<MetaStored,"revoked"|"snapshot"|"lastFailureAt">>(stored: T | null, revision: number, now = new Date()) {

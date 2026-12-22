@@ -19,3 +19,5 @@ Sources reviewed:
 - https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media/insights
 
 Other companies need their own approved asset bindings and read credentials. TikTok/LinkedIn direct access requires the appropriate approved application and OAuth scopes; a social website login is not an API authorization. Existing Windsor-backed TikTok reads remain separate and may be blocked by that account's plan. Do not silently reuse another company's credentials or turn on publishing to satisfy a reporting check.
+
+Meta connection reports expose the token expiry and Meta's separate data-access expiry as distinct non-secret metadata. Effective access still ends at the earlier deadline. Old snapshots lacking these optional fields remain readable; a live native connection check populates them, and the next organic sync carries them into the shared company report. A short effective deadline alone does not establish that a replacement token failed to save.
