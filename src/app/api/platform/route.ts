@@ -15,6 +15,7 @@ export async function GET(request: Request) {
     await ensureDefaultAdmin();
     const session = await getSession();
     let data = await getData(getStorageMode() === "neon" ? { leadLimit: 0 } : undefined);
+    data.reportCoverage = { sendHistoryLimited: getStorageMode() === "neon" && (data.sendEvents?.length || 0) >= 20_000 };
     if (getStorageMode() === "neon" && !session?.workspace?.entityId) data = await attachLeadSummary(data);
     if (getStorageMode() === "neon" && new URL(request.url).searchParams.get("leads") === "none") data.leads = [];
     let scoped = scopePlatformData(data, session);

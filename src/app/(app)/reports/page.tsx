@@ -1,3 +1,3 @@
 "use client";
 
-export { default } from "./reports-view.min.js";
+export { default } from "@/components/company-performance-reports";
