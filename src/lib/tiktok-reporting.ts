@@ -19,6 +19,7 @@ export const tiktokStoredSchema = z.object({
 export type TiktokStored = z.infer<typeof tiktokStoredSchema>;
 export type TiktokSnapshot = z.infer<typeof companyTiktokSnapshotSchema>;
 export function tiktokBindingFor(stored:Pick<TiktokStored,'entityId'|'binding'>):TiktokBinding {
+ if(stored.entityId==='bankable-credit'&&stored.binding?.username.toLowerCase()!=='bankablecredit')throw new TiktokReportError();
  const binding=stored.entityId==='abstract'?{accountId:TIKTOK_ACCOUNT,username:'abstractcapitalgroup'}:stored.binding;
  if(!binding||(stored.entityId!=='abstract'&&(binding.accountId===TIKTOK_ACCOUNT||binding.username.toLowerCase()==='abstractcapitalgroup')))throw new TiktokReportError();
  if(stored.entityId==='abstract'&&stored.binding&&(stored.binding.accountId!==TIKTOK_ACCOUNT||stored.binding.username!=='abstractcapitalgroup'))throw new TiktokReportError();

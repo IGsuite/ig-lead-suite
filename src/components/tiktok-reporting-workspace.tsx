@@ -16,7 +16,7 @@ export function TiktokReportingWorkspace({ entityId }: { entityId: string }) {
     const controller = new AbortController();
     void fetch(`/api/integrations/tiktok-report?entityId=${encodeURIComponent(entityId)}`, {cache:"no-store",signal:controller.signal}).then(async r => {
       const result = await r.json(); if (!r.ok) throw Error(result.error || "Could not load TikTok reporting.");
-      if (!controller.signal.aborted) {setData(result);setAccountId(result.binding?.accountId||"");setUsername(result.binding?.username||"");}
+      if (!controller.signal.aborted) {setData(result);setAccountId(result.binding?.accountId||"");setUsername(result.binding?.username||(entityId==='bankable-credit'?'bankablecredit':""));}
     }).catch(e => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Could not load TikTok reporting."); });
     return () => controller.abort();
   },[entityId]);
