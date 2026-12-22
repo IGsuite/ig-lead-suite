@@ -27,6 +27,8 @@ import {
 import { useClientPathname } from "@/hooks/use-client-pathname";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@/lib/brand";
 import { cn } from "@/lib/utils";
+import {CompanyLogo,useCompanyAppearance} from "./company-appearance";
+import {companyHref} from "@/lib/company-appearance";
 
 const nav = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -50,6 +52,7 @@ const nav = [
 
 export function AppSidebar() {
   const pathname = useClientPathname();
+  const {company}=useCompanyAppearance();
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
   const [sessionRole, setSessionRole] = useState<string | null>(null);
   const [workspaceEntity, setWorkspaceEntity] = useState<string | null | undefined>(undefined);
@@ -73,13 +76,13 @@ export function AppSidebar() {
 
   return (
     <aside className="flex h-full w-64 flex-col border-r border-[color:var(--ink-border)] bg-[color:var(--panel)]">
-      <div className="border-b border-[color:var(--ink-border)] px-5 py-5">
+      <div className="company-sidebar-identity border-b border-[color:var(--ink-border)] px-5 py-5">
         <Link href="/dashboard" className="block">
           <div className="font-[family-name:var(--font-display)] text-xl leading-tight tracking-tight text-[color:var(--ink)] sm:text-2xl">
-            {PRODUCT_NAME}
+            <CompanyLogo/>{company?.name||PRODUCT_NAME}
           </div>
           <p className="mt-1 text-xs text-[color:var(--ink-muted)]">
-            {PRODUCT_TAGLINE}
+            {company?PRODUCT_NAME:PRODUCT_TAGLINE}
           </p>
         </Link>
       </div>
@@ -96,7 +99,7 @@ export function AppSidebar() {
           return (
             <Link
               key={item.href}
-              href={item.href}
+              href={companyHref(item.href,company?.id)}
               className={cn(
                 "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
                 active

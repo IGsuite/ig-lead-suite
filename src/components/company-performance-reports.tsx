@@ -1,4 +1,5 @@
 'use client';
+import {useCompanyIdentity} from "@/components/company-appearance";
 import Link from 'next/link';
 import {Suspense,useEffect,useMemo,useState} from 'react';
 import {useSearchParams} from 'next/navigation';
@@ -57,6 +58,7 @@ function ReportsWorkspace(){
  const {data,loading,error,refresh,loadedAt}=usePlatform({omitLeads:true});
  const today=reportDay(new Date().toISOString());
  const [entity,setEntity]=useState(query.get('entity')||'all'),[program,setProgram]=useState('all'),[campaign,setCampaign]=useState(query.get('campaign')||'all');
+ useCompanyIdentity(entity);
  const [channel,setChannel]=useState(query.get('channel')||'all'),[start,setStart]=useState(dateOffset(today,-29)),[end,setEnd]=useState(today);
  const [view,setView]=useState(query.get('tab')&&query.get('tab')!=='performance'?'advanced':'overview');
  const [group,setGroup]=useState<'campaign'|'company'|'program'>('campaign');

@@ -1,4 +1,5 @@
 "use client";
+import {useCompanyIdentity} from "@/components/company-appearance";
 
 import { suiteFetch as fetch } from "@/lib/suite-url";
 
@@ -29,6 +30,7 @@ export function SearchMarketingWorkspace({ platform, initialEntity }: { platform
   const { data, loading, error, refresh } = usePlatform({ omitLeads: true });
   const router = useRouter();
   const [selectedEntity, setEntity] = useState(initialEntity);
+  useCompanyIdentity(data?.brands.find(b=>b.id===selectedEntity)?.id||data?.brands[0]?.id||"all");
   if (loading) return <LoadingPanel />;
   if (error || !data) return <ErrorPanel message={error || "Could not load workspace"} onRetry={refresh} />;
   const brand = data.brands.find(b => b.id === selectedEntity) || data.brands[0];

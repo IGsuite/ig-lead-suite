@@ -1,4 +1,5 @@
 "use client";
+import {useCompanyIdentity} from "@/components/company-appearance";
 
 import { suiteFetch as fetch } from "@/lib/suite-url";
 import { platformAudienceCatalog } from "@/lib/manual-packages";
@@ -27,6 +28,7 @@ function CalendarInner() {
   const params = useSearchParams();
   const [selectedEntity,setBrandId] = useState(params.get("brandId") || "abstract");
   const brandId=data?.currentUser?.workspace?.entityId || selectedEntity;
+  useCompanyIdentity(brandId);
   const [month,setMonth] = useState(()=>/^\d{4}-(0[1-9]|1[0-2])$/.test(params.get("month")||"") ? params.get("month")! : new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"}).slice(0,7));
   const [calendar,setCalendar] = useState<CalendarState | null>(null);
   const [calendarError,setCalendarError] = useState("");
