@@ -67,3 +67,5 @@
 @media(max-width:1200px){.company-report-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.company-report-lower{grid-template-columns:1fr}.company-report-chart svg{max-height:190px}}
 @media(max-width:800px){.company-report-workspace{padding:20px}.company-report-metrics,.company-report-filters,.company-report-companyGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.company-report-tabs{gap:16px}.company-report-outcomes{grid-template-columns:1fr;gap:16px}.company-report-summary{gap:15px}}
 @media(max-width:500px){.company-report-workspace{padding:14px}.company-report-filters,.company-report-companyGrid{grid-template-columns:1fr}.company-report-header h1{font-size:25px}.company-report-card{padding:15px}.company-report-card>strong{font-size:28px}.company-report-barRow{grid-template-columns:1fr auto}.company-report-barRow div{display:none}.company-report-actions{width:100%}}
+
+.company-report-expand{font-size:11px;color:#476a94;padding:10px 0;text-align:left;margin-top:8px}
