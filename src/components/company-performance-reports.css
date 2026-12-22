@@ -95,3 +95,15 @@
 .company-report-tableVolume i{display:block;background:#60a5fa;height:5px;border-radius:3px}
 .company-report-legend{color:#3b82f6}
 @media(max-width:800px){.company-report-chartGrid{grid-template-columns:1fr}}
+.company-report-rangePresets{display:flex;gap:6px;flex-wrap:wrap}
+.company-report-chartControls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.company-report-viewSwitch{display:inline-flex;background:#edf1f7;border-radius:7px;padding:3px;gap:2px;margin:8px 0}
+.company-report-viewSwitch button{font-size:11px;padding:6px 10px;color:#718399;border-radius:5px}
+.company-report-viewSwitch button[aria-pressed=true]{background:white;color:#3f64a0;box-shadow:0 1px 3px #172b4920;font-weight:600}
+.company-report-chartControls label{flex-direction:row;align-items:center;margin-left:auto}
+.company-report-chartControls select{padding:6px 8px;font-size:11px}
+.company-report-donutLayout{display:grid;grid-template-columns:minmax(130px,180px) 1fr;gap:32px;align-items:center;margin-top:8px}
+.company-report-donut{width:100%;max-width:180px;height:auto}
+.company-report-donutLayout .company-report-comparisonBars{margin:0}
+.company-report-chart svg{max-height:250px}
+@media(max-width:500px){.company-report-donutLayout{grid-template-columns:130px 1fr;gap:15px}.company-report-chartControls label{margin-left:0}}

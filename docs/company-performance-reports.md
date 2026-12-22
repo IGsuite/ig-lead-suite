@@ -2,7 +2,7 @@
 
 The `/reports` entry now opens a light dashboard inspired by the owner's reference. It uses every accessible company's existing program/service catalog, not a finance-only taxonomy. Company, program, message campaign, channel and New York date filters apply to email/SMS activity. The existing detailed reporting and cost-entry tools remain under Detailed reports & costs, with their original independent filters.
 
-The read-only dashboard includes activity cards, an accessible SVG trend with a tabular alternative, campaign/company/program comparisons, filtered CSV export, responding-contact drill-down and saved provider connection/report links. Each lead detail page includes campaign outcomes and a dated send/reply timeline. Reply-only campaigns are included on that page, even where a send event is absent. No send, schedule, budget, campaign-state, provider-credential, publication or integration-write endpoint is called by the new components.
+The read-only dashboard includes colored activity cards, daily/weekly/monthly SVG trends with line and bar options and a tabular alternative, circle/bar channel and reply breakdowns, campaign/company/program comparisons, filtered CSV export, responding-contact drill-down and saved provider connection/report links. Each lead detail page includes campaign outcomes and a dated send/reply timeline. Reply-only campaigns are included on that page, even where a send event is absent. No send, schedule, budget, campaign-state, provider-credential, publication or integration-write endpoint is called by the new components.
 
 ## Metric definitions
 
@@ -21,9 +21,9 @@ Meta, TikTok and Google retain their existing dated reporting surfaces and acces
 
 ## Validation
 
-Six new tests cover entity/campaign/channel/program isolation, exact New York date boundaries, invalid dates, event deduplication, contact counts, grouped programs, costs, reply-only lead timelines and the history limit. The full 131-test suite passes. Type checking and targeted ESLint pass. The production compilation succeeded but the CLI also flagged the installed Next.js version with a security advisory; address that separately before production promotion.
+Nine reporting tests cover calendar week/month grouping (including partial periods, year boundaries and daylight-saving dates), entity/campaign/channel/program isolation, exact New York date boundaries, invalid dates, event deduplication, contact counts, grouped programs, costs, reply-only lead timelines and the history limit. The full 134-test suite passes. Type checking and targeted ESLint pass. Next.js and its ESLint configuration are patched from 16.4.0 to 16.4.6 to address the existing Next.js advisories before release. Other pre-existing dependency advisories are outside this reporting change.
 
-No ads or campaigns were activated during implementation. Production deployment remains separate from the code/preview review.
+No ads or campaigns are activated by this change. Production release is authorized by the owner after preview review. The calendar and autopilot switches were confirmed off and no active message campaigns or social plans were present before release.
 
 ## Hosted preview validation
 
@@ -32,3 +32,7 @@ An expired preview database connection prevented sign-in before password validat
 Authenticated browser checks covered company-specific program catalogs (including orthodontic services), company/program/channel/campaign filtering, invalid date ranges, campaign CSV download/readback, grouped comparisons, campaign-to-contact drill-down, individual lead outcomes and activity timeline, social connection/error states, and existing detailed reports/cost tools. Dashboard totals were independently matched to the isolated database for the same New York date range. Application attribution remains unavailable and no account-level social totals are guessed into program results.
 
 The hosted visual check exposed the project's Tailwind Turbopack loader not exporting CSS-module class mappings. Dashboard styling now uses explicitly prefixed global classes. Local color variables keep the inherited detailed-report tools readable even when the surrounding application uses dark mode.
+
+## Time views
+
+Date shortcuts select 30 days, 90 days or the last 12 calendar months through today. Weekly buckets start Monday. All chart views preserve the selected inclusive New York date range and disclose partial first/last periods. Sends and replies are separate selectable measures, with zero-activity periods retained. Circle charts sum recorded events; empty charts use a neutral ring and never imply activity.
