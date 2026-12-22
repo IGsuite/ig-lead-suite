@@ -5,7 +5,7 @@ import { META_BINDINGS, metaConnectInput, publicMetaState, verifyMetaReporting, 
 
 const now = new Date("2026-10-27T12:00:00Z"), binding = META_BINDINGS.abstract;
 const input = { entityId: "abstract" as const, accessToken: "test-only-token-".repeat(4), appSecret: "a".repeat(32), adAccountId: binding.adAccountId };
-function fixture(options: { appId?: string; pageId?: string; returnedAdAccountId?: string; expiry?: number; scopes?: string[]; instagramId?: string; emptyReport?: boolean } = {}) {
+function fixture(options: { appId?: string; pageId?: string; returnedAdAccountId?: string; expiry?: number; dataExpiry?:number; scopes?: string[]; instagramId?: string; emptyReport?: boolean } = {}) {
   const calls: { url: URL; init: RequestInit }[] = [];
   const fetcher = (async (url: string | URL | Request, init?: RequestInit) => {
     const u = new URL(String(url)); calls.push({ url: u, init: init! });
@@ -14,7 +14,7 @@ function fixture(options: { appId?: string; pageId?: string; returnedAdAccountId
     assert.equal(u.searchParams.has("access_token"), false);
     if (u.pathname.endsWith("/debug_token")) {
       assert.equal(new Headers(init?.headers).get("Authorization"), `Bearer ${binding.appId}|${input.appSecret}`);
-      return Response.json({ data: { is_valid: true, app_id: options.appId ?? binding.appId, expires_at: options.expiry ?? now.getTime() / 1000 + 60 * 86400, scopes: options.scopes ?? ["pages_read_engagement", "pages_show_list", "ads_read"] } });
+      return Response.json({ data: { is_valid: true, app_id: options.appId ?? binding.appId, expires_at: options.expiry ?? now.getTime() / 1000 + 60 * 86400, ...(options.dataExpiry!==undefined?{data_access_expires_at:options.dataExpiry}:{}), scopes: options.scopes ?? ["pages_read_engagement", "pages_show_list", "ads_read"] } });
     }
     assert.equal(new Headers(init?.headers).get("Authorization"), `Bearer ${input.accessToken}`);
     assert.equal(u.searchParams.get("appsecret_proof"), proof);
@@ -42,6 +42,21 @@ test("wrong issuing app or company Page fails before reading ad data", async () 
     const f = fixture(options); await assert.rejects(verifyMetaReporting(input, f.fetcher, now));
     assert.equal(f.calls.some(c => c.url.pathname.includes("act_")), false);
   }
+});
+
+test("token lifetime and data-access expiry are reported separately while the earlier deadline is enforced",async()=>{
+ const tokenExpiry=now.getTime()/1000+60*86400,dataExpiry=now.getTime()/1000+4*86400;
+ const capped=await verifyMetaReporting(input,fixture({expiry:tokenExpiry,dataExpiry}).fetcher,now);
+ assert.equal(capped.tokenExpiresAt,new Date(tokenExpiry*1000).toISOString());
+ assert.equal(capped.dataAccessExpiresAt,new Date(dataExpiry*1000).toISOString());
+ assert.equal(capped.expiresAt,capped.dataAccessExpiresAt);
+ const earlierToken=await verifyMetaReporting(input,fixture({expiry:dataExpiry,dataExpiry:tokenExpiry}).fetcher,now);
+ assert.equal(earlierToken.expiresAt,earlierToken.tokenExpiresAt);
+ for(const dataExpiry of [undefined,0]){
+  const noDeadline=await verifyMetaReporting(input,fixture({dataExpiry}).fetcher,now);
+  assert.equal(noDeadline.dataAccessExpiresAt,null);assert.equal(noDeadline.expiresAt,noDeadline.tokenExpiresAt);
+ }
+ await assert.rejects(verifyMetaReporting(input,fixture({dataExpiry:now.getTime()/1000-1}).fetcher,now));
 });
 test("another business's ad account cannot be stored or have its report fetched", async () => {
   const f = fixture();
