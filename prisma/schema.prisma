@@ -167,6 +167,7 @@ model Entity {
   replies          Reply[]
   socialCampaigns  SocialCampaign[]
   socialConnections SocialConnection[]
+  organicPosts OrganicPost[]
   sendEvents       LeadSendEvent[]
   seoProject       SeoProject?
   seoReports       SeoReport[]
@@ -600,6 +601,33 @@ model SocialConnection {
   @@unique([entityId, platform])
   @@index([entityId])
   @@index([platform])
+}
+
+/// Observation register only. No publishing worker consumes these rows.
+model OrganicPost {
+  id String @id
+  entityId String
+  entity Entity @relation(fields: [entityId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creativeId String
+  platform String
+  accountId String
+  program String
+  campaign String
+  caption String
+  assetIds String[]
+  status String
+  scheduledAt DateTime?
+  publishedAt DateTime?
+  providerPostId String?
+  permalink String?
+  observedAt DateTime
+  evidence String
+  revision Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([entityId, platform, accountId, creativeId])
+  @@unique([entityId, platform, accountId, providerPostId])
+  @@index([entityId, scheduledAt])
 }
 
 /// Singleton row (id = "default") for rotation + autopilot config
