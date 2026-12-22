@@ -48,7 +48,10 @@ export async function companySmsReadiness(brand: SenderCompany, allBrands: Sende
 }
 
 export async function companyEmailReadiness(brand: SenderCompany): Promise<ReadinessCheck[]> {
-  const checks = [gate(brand, "email"), replyGate(brand, "email")];
+  // Always emit a tracking result: omitting it on a failed check leaves an old
+  // healthy monitor event in place even though access can no longer be verified.
+  const tracking: ReadinessCheck = { id: "email-tracking", title: "Email reply tracking", state: "not_connected", detail: "No company email provider is connected; reply tracking has not been verified." };
+  const checks = [gate(brand, "email"), replyGate(brand, "email"), tracking];
   const sender: ReadinessCheck = { id: "email-sender", title: "Company email sender", state: "not_connected", detail: "No separate provider campaign is mapped for this company. Another company's connected mailbox does not activate this one.", href: `/company-setup?entity=${encodeURIComponent(brand.id)}#email`, linkLabel: "Review email setup" };
   const provider = emailProviderName();
   if (provider === "mock") return [sender, ...checks];
@@ -56,21 +59,26 @@ export async function companyEmailReadiness(brand: SenderCompany): Promise<Readi
   try { id = resolveCompanyCampaign(provider === "smartlead" ? "SMARTLEAD" : "INSTANTLY", brand.id); }
   catch { return [{ ...sender, state: "needs_attention", detail: "The provider campaign mapping is duplicated across companies. Give this company its own mapping." }, ...checks]; }
   if (!id) return [sender, ...checks];
+  tracking.state = "pending";
+  tracking.detail = "A provider campaign is mapped. Mailbox reply access and the CRM webhook still need confirmation.";
   if (provider !== "smartlead") return [{ ...sender, state: "pending", detail: "A separate provider campaign is mapped. Mailbox and reply verification still need review." }, ...checks];
   const key = process.env.SMARTLEAD_API_KEY?.trim();
   if (!key) return [sender, ...checks];
   try {
     const root = `https://server.smartlead.ai/api/v1/campaigns/${encodeURIComponent(id)}`;
-    const [accounts, hooks] = await Promise.all([read(`${root}/email-accounts?api_key=${encodeURIComponent(key)}`), read(`${root}/webhooks?api_key=${encodeURIComponent(key)}`)]);
+    const [accountCheck, hookCheck] = await Promise.allSettled([read(`${root}/email-accounts?api_key=${encodeURIComponent(key)}`), read(`${root}/webhooks?api_key=${encodeURIComponent(key)}`)]);
+    const accounts = accountCheck.status === "fulfilled" ? accountCheck.value : {};
+    const hooks = hookCheck.status === "fulfilled" ? hookCheck.value : {};
     const rows: JsonRow[] = Array.isArray(accounts) ? accounts : Array.isArray(accounts.data) ? accounts.data : [];
     const own = rows.filter(a => mailboxBelongsToCompany(a.from_email, brand.domain));
     const connected = own.some(a => a.is_smtp_success === true || a.is_smtp_success === 1);
     sender.state = connected ? "active" : "needs_attention";
-    sender.detail = own.length ? `${own.map(a => String(a.from_email)).join(", ")} · ${connected ? "Sending mailbox connection verified by Smartlead." : "Smartlead has not confirmed the sending mailbox connection."}` : "The mapped provider campaign has no confirmed sender matching this company's domain. Review the mailbox assignment.";
+    sender.detail = accountCheck.status === "rejected" ? "This company's live mailbox check could not be completed. Refresh or review its provider account." : own.length ? `${own.map(a => String(a.from_email)).join(", ")} · ${connected ? "Sending mailbox connection verified by Smartlead." : "Smartlead has not confirmed the sending mailbox connection."}` : "The mapped provider campaign has no confirmed sender matching this company's domain. Review the mailbox assignment.";
     const hookRows: JsonRow[] = Array.isArray(hooks) ? hooks : Array.isArray(hooks.data) ? hooks.data : [];
     const endpointOk = hookRows.some(h => { try { const url = new URL(String(h.webhook_url)); return Boolean(process.env.EMAIL_WEBHOOK_SECRET?.trim()) && url.origin === process.env.PUBLIC_APP_URL?.replace(/\/$/, "") && url.pathname === "/api/webhooks/email" && url.searchParams.get("token") === process.env.EMAIL_WEBHOOK_SECRET?.trim(); } catch { return false; } });
     const imapOk = own.some(a => a.is_imap_success === true || a.is_imap_success === 1);
-    checks.push({ id: "email-tracking", title: "Email reply tracking", state: imapOk && endpointOk ? "active" : "pending", detail: imapOk && endpointOk ? "Smartlead confirms mailbox access and a matching CRM reply webhook. A live reply test confirms end-to-end delivery." : "Mailbox reply access or the CRM reply webhook still needs confirmation." });
+    tracking.state = imapOk && endpointOk ? "active" : "pending";
+    tracking.detail = imapOk && endpointOk ? "Smartlead confirms mailbox access and a matching CRM reply webhook. A live reply test confirms end-to-end delivery." : accountCheck.status === "rejected" ? "Mailbox reply access could not be checked. Reply tracking is not confirmed." : hookCheck.status === "rejected" ? "The CRM reply webhook could not be checked. Reply tracking is not confirmed." : "Mailbox reply access or the CRM reply webhook still needs confirmation.";
   } catch { sender.state = "needs_attention"; sender.detail = "This company's live mailbox check could not be completed. Refresh or review its provider account."; }
   return [sender, ...checks];
 }
