@@ -23,6 +23,7 @@ const REQUIRED_DELEGATES = [
   "companySetupItem", "companySetupEvent",
   "companyAccountCredential",
   "organicPost",
+  "marketingStudioDraft", "marketingStudioEvent",
 ] as const;
 
 function clientHasRequiredDelegates(client: PrismaClient): boolean {

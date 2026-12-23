@@ -441,7 +441,7 @@ export function mockCreativeDrafts(
   return base.slice(0, Math.min(3, Math.max(1, count)));
 }
 
-async function resolveModel(
+export async function resolveModel(
   resolved: ReturnType<typeof resolveCreativeAiMode>,
 ) {
   return resolved.provider === "gateway"
