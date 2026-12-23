@@ -8,19 +8,24 @@ import { TIKTOK_REPORT_KEY, tiktokStoredSchema,tiktokBindingFor, fetchTiktokRepo
 import { companyEmailReadiness, companySmsReadiness } from "@/lib/go-live-providers";
 import { credentialHealth, reportHealth, connectionEventChange, DAY, type ConnectionFinding } from "@/lib/connection-health";
 import {syncMetaOrganic} from "@/lib/meta-organic-store";
+import {syncDirectTiktok,readDirectPublic} from '@/lib/tiktok-direct-store';
 
 /** Only existing company mappings and fixed read-only provider endpoints are used.
  * No login passwords are opened, no credentials renewed, and no dispatch functions run. */
 export async function monitorConnections(now = new Date()) {
+  let directState='not_connected';
+  try{await syncDirectTiktok();directState=(await readDirectPublic()).state;}catch{directState='unavailable';}
   const db = getPrisma();
   const companies = await db.entity.findMany({select: {id:true,domain:true,phoneNumbers:true}});
   const findings: ConnectionFinding[] = [];
+  if(!['not_connected','unavailable'].includes(directState))findings.push({entityId:'abstract',key:'tiktok_direct',itemKey:'tiktok',title:'Direct TikTok reporting',state:directState==='verified'?'healthy':'action_needed',detail:directState==='verified'?'Abstract public videos and engagement results passed a direct read. Exact public video IDs reconcile saved schedules.':'Direct reporting is not production-verified. Open Abstract TikTok reporting for setup or dated results.'});
   for (const company of companies) {
     const entityId = company.id;
     const add = (key:string,itemKey:string,title:string,health:Pick<ConnectionFinding,"state"|"detail">) => findings.push({entityId,key,itemKey,title,...health});
     const rows = await db.companyAccountCredential.findMany({where:{entityId,key:{in:[META_CREDENTIAL_KEY,GOOGLE_REPORT_KEY,N8N_CREDENTIAL_KEY,TIKTOK_REPORT_KEY]}},select:{id:true,key:true,encryptedValue:true,revision:true}});
     for (const row of rows) {
       if (row.key === TIKTOK_REPORT_KEY) {
+        if(entityId==='abstract'&&directState==='verified'){add('tiktok','tiktok','TikTok reporting',{state:'healthy',detail:'Abstract direct TikTok reads are verified; the legacy Windsor connection is not used for these results.'});continue;}
         try {
           integrationCompany.parse(entityId);
           const config = tiktokStoredSchema.parse(JSON.parse(decryptAccountPassword(row.encryptedValue,entityId,row.key)));

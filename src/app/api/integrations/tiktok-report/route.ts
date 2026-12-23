@@ -1,6 +1,7 @@
 import {integrationCompany,integrationCompanyNames,canManageIntegration} from "@/lib/integration-companies";
 import {IntegrationAssetConflict} from "@/lib/integration-asset-isolation";
 import { NextResponse } from "next/server";
+import {directRead,directAction} from '@/lib/tiktok-direct-api';
 import { z } from "zod";
 import { requireApiSession } from "@/lib/api-auth";
 import { getSession } from "@/lib/auth";
@@ -18,6 +19,10 @@ export async function GET(request: Request) {
   if (!entityId || !canAccessEntity(session, entityId)) return json({ error: "Choose a company you can access." }, 403);
   if (!integrationCompany.safeParse(entityId).success) return json({ supported: false, state: "needs_setup", snapshot: null });
   if (!isNeonConfigured()) return json({ error: "The CRM database is required." }, 503);
+  if(new URL(request.url).searchParams.get('source')==='direct'){
+    if(entityId!=='abstract')return json({error:'This direct connection belongs only to Abstract.'},403);
+    try{return await directRead(session);}catch{return json({error:'Direct reporting storage is not ready. The owner must finish setup.'},503);}
+  }
   try {
     const { row, stored } = await readTiktokReport(integrationCompany.parse(entityId));
     return json({ supported: true, entityId,company:integrationCompanyNames[integrationCompany.parse(entityId)],binding:stored?tiktokBindingFor(stored):null,isAdmin: canManageIntegration(session,entityId), vaultConfigured: accountVaultConfigured(), ...publicTiktokState(stored, row?.revision ?? 0) });
@@ -31,7 +36,8 @@ export async function POST(request: Request) {
   const denied = await requireApiSession(); if (denied) return denied;
   const session = await getSession();
   if (!session || request.headers.get("origin") !== new URL(request.url).origin) return json({ error: "Owner access on this website is required." }, 403);
-  const raw = await request.text(); if (Buffer.byteLength(raw) > 3000) return json({ error: "Connection request is too large." }, 413);
+  const raw = await request.text(); if (Buffer.byteLength(raw) > 5000) return json({ error: "Connection request is too large." }, 413);
+  try{const candidate=JSON.parse(raw);if(typeof candidate.action==='string'&&candidate.action.endsWith('_direct'))return directAction(request,candidate,session);}catch{}
   let body; try { body = input.parse(JSON.parse(raw)); } catch { return json({ error: "Check the connection fields and reporting approval." }, 400); }
   if(body.action==="connect"&&body.entityId!=="abstract"&&body.approvedScope!=="company_tiktok_reporting_daily")return json({error:"Approve reporting for the selected company."},400);
   if(!canManageIntegration(session,body.entityId,true))return json({error:"Owner access to this company required."},403);
