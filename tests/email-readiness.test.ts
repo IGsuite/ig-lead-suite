@@ -31,6 +31,19 @@ test('mailbox and tracking checks fail independently and never retain a stale he
   foreign=false;
   checks=await companyEmailReadiness(brand);
   assert.equal(state(checks,'email-sender'),'active');assert.equal(state(checks,'email-tracking'),'active');
+  for(const status of [401,403,404,429,503]){
+   accountStatus=status;hookStatus=status;
+   checks=await companyEmailReadiness(brand);
+   assert.equal(state(checks,'email-sender'),'needs_attention');assert.equal(state(checks,'email-tracking'),'pending');
+   for(const check of checks.filter(check=>['email-sender','email-tracking'].includes(check.id))){
+    assert.match(check.detail,new RegExp(`HTTP ${status}`));
+    assert.doesNotMatch(check.detail,/fixture-key|fixture-secret|api_key=|server\.smartlead/);
+   }
+  }
+  t.mock.method(globalThis,'fetch',async()=>{throw new Error('network failure https://provider.example/?api_key=fixture-key');});
+  checks=await companyEmailReadiness(brand);
+  assert.match(checks.find(check=>check.id==='email-sender')!.detail,/could not be reached/);
+  assert.doesNotMatch(JSON.stringify(checks),/fixture-key|provider\.example/);
   const before=requests.length;delete process.env.SMARTLEAD_CAMPAIGN_ABSTRACT;
   checks=await companyEmailReadiness(brand);
   assert.equal(state(checks,'email-tracking'),'not_connected');assert.equal(requests.length,before);
