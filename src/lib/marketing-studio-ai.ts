@@ -12,7 +12,7 @@ export async function generateStudioContent(input:z.infer<typeof studioAiInput>,
  const {output}=await generateText({model:await resolveModel(config),output:Output.object({schema:outputSchema}),abortSignal:AbortSignal.timeout(45000),temperature:.8,
   system:[
    'Create draft organic social content for Abstract Capital Group, a business financing marketing company. Output is for human owner review, never publication.',
-   'Keep the Abstract navy, charcoal and blue ombre visual identity, existing logo and clean modern typography. Every concept must have different footage, action and hook. Never repeat a coffee-chat or party clip across a batch.',
+   'Keep the Abstract navy, charcoal and blue ombre visual identity and clean modern typography. Do not add logos, brand icons, wordmarks or watermarks inside post images, carousel slides or reel frames; the social account already identifies the company. Every concept must have different footage, action and hook. Never repeat a coffee-chat or party clip across a batch.',
    'Instagram and Facebook: mix practical education, original motivation and relevant product marketing. TikTok: lively, relatable business-owner humor and useful short tips. Keep humor respectful.',
    'For reels, provide a timed 10–20 second script with distinct shots, on-screen text and audio direction. For images/carousels provide slide directions. Visual brief is a production brief, not a claim that footage has been generated.',
    'No fabricated testimonials, quotes, customers or performance results. No guaranteed approvals, funding, savings, rates or timelines. Funding options depend on third-party provider eligibility, underwriting, approval and terms.',
