@@ -4,13 +4,14 @@ import Link from "next/link";
 import { suiteFetch } from "@/lib/suite-url";
 import { useCompanyIdentity } from "@/components/company-appearance";
 import type {MetaOrganicReport} from "@/lib/meta-organic";
+import {TiktokDirectWorkspace} from './tiktok-direct-workspace';
 
 type Feed = { generatedAt:string; truncated:boolean; providerReconciliationEnabled:boolean; canRefresh:boolean; provider:{automaticRefreshEnabled:boolean;report:MetaOrganicReport|null;detail:string}; posts:Array<{id:string;platform:string;program:string;campaign:string;caption:string;status:string;scheduledAt:string|null;observedAt:string;freshness:{stale:boolean;verification:string}}>; alerts:Array<{id:string;kind:string}> };
 const displayDate=(value:string|null)=>value?new Date(value).toLocaleString("en-US",{timeZone:"America/New_York"}):"Not available";
 function ProviderResults({report}:{report:MetaOrganicReport}){
  const sections=[["Facebook published",report.facebook],["Facebook scheduled",report.facebookScheduled],["Instagram published",report.instagram]] as const;
  return <div className="space-y-4"><div className="grid gap-3 md:grid-cols-3">{sections.map(([label,s])=><article key={label} className="rounded-lg border p-4"><h2 className="font-semibold">{label} · {s.state.replaceAll("_"," ")}</h2><p className="text-sm">Last successful read: {displayDate(s.lastSuccessfulAt)}</p><p className="text-sm">Latest attempt: {displayDate(s.checkedAt)}</p><p className="mt-2 text-sm">{s.detail}</p>{s.truncated&&<p role="alert" className="mt-2 text-sm">Provider returned additional pages. This is a bounded recent snapshot, not a full export.</p>}</article>)}</div>
-  <p className="text-sm">Metrics belong to individual posts and may be delayed. A dash means unavailable. Reach is not summed across posts. LinkedIn and TikTok still need approved direct reporting access.</p>
+  <p className="text-sm">Metrics belong to individual posts and may be delayed. A dash means unavailable. Reach is not summed across posts. LinkedIn and TikTok use their own reporting connections.</p>
   <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>{["Platform","Status / time","Post","Likes / reactions","Comments","Shares","Views","Reach"].map(t=><th className="border-b p-3" key={t}>{t}</th>)}</tr></thead><tbody>{sections.flatMap(([label,s])=>s.posts.map(p=><tr key={`${label}:${p.id}`}><td className="border-b p-3">{p.platform}</td><td className="border-b p-3">{p.status}<br/>{displayDate(p.scheduledAt||p.publishedAt)}{s.state!=="verified"?<p>Dated record · {s.state.replaceAll("_"," ")}</p>:null}</td><td className="border-b p-3"><details><summary className="cursor-pointer">View caption</summary><p className="max-w-lg whitespace-pre-wrap">{p.caption||"No caption returned"}</p></details>{p.permalink&&<a className="underline" href={p.permalink} target="_blank" rel="noopener noreferrer">Open provider post</a>}</td>{(["likes","comments","shares","views","reach"] as const).map(key=><td className="border-b p-3 tabular-nums" key={key}>{p.metrics[key]?.toLocaleString()??"—"}</td>)}</tr>))}</tbody></table></div>
  </div>;
 }
@@ -33,6 +34,7 @@ export function OrganicPostsWorkspace({entityId}:{entityId:string}) {
     <header><h1 className="text-2xl font-semibold">Organic posts & schedules</h1><p>Company records refresh every minute here and in the connected workspace. Times shown in New York.</p></header>
     <p className="rounded-lg border p-4">Direct Meta reads update supported posts, schedules and results every 15 minutes when company access is configured. Unmatched saved schedules remain manual observations. This workspace never publishes posts or activates paid ads.</p>
     {error&&<p role="alert" className="rounded-lg border p-4">{error}{data?" Previously loaded records below may be out of date.":""}</p>}
+    {entityId==='abstract'&&view==='provider'&&<TiktokDirectWorkspace readOnly/>}
     {data&&<><p>Last loaded: {new Date(data.generatedAt).toLocaleString()} · {data.alerts.length} attention items. <Link href="/alerts" className="underline">Open alerts</Link> · <Link href={`/reports?brandId=${encodeURIComponent(entityId)}`} className="underline">Open reports</Link></p>
       <p className="text-sm">{data.provider.detail}</p>
       {data.provider.report&&!data.provider.report.instagramInsightsAccess&&<p role="status" className="rounded-lg border p-3 text-sm">Instagram reach and views need additional read permission. Basic engagement can still appear. Review Provider posts & results for the exact connection status.</p>}

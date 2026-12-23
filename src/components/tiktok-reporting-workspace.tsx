@@ -1,5 +1,6 @@
 "use client";
 import {useCompanyIdentity} from "@/components/company-appearance";
+import {TiktokDirectWorkspace} from './tiktok-direct-workspace';
 
 import { suiteFetch as fetch } from "@/lib/suite-url";
 import { useEffect, useState } from "react";
@@ -41,6 +42,8 @@ export function TiktokReportingWorkspace({ entityId }: { entityId: string }) {
   }
   const snapshot = data?.snapshot;
   return <div className="space-y-5">
+    {entityId==='abstract'&&<TiktokDirectWorkspace/>}
+    <details open={entityId!=='abstract'}><summary>Existing Windsor account totals</summary>
     <PageHeader title="TikTok reporting" description="Read-only account totals through Windsor. Advertising and publishing remain inactive." actions={<Link href={`/company-setup?entity=${encodeURIComponent(entityId)}#tiktok`}>Company setup</Link>} />
     {error && <p role="alert" className="rounded-lg border border-rose-300 p-3">{error}</p>}
     {notice && <p role="status">{notice}</p>}
@@ -65,5 +68,6 @@ export function TiktokReportingWorkspace({ entityId }: { entityId: string }) {
         </form></details>}
       </>}
     </section>}
+    </details>
   </div>;
 }

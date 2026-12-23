@@ -615,6 +615,15 @@ model OrganicProviderSnapshot {
   updatedAt DateTime @updatedAt
 }
 
+/// Explicit secret-free TikTok projection; native credentials never reach the embedded app.
+model TiktokOrganicSnapshot {
+  entityId String @id
+  sourceRevision Int
+  state String
+  report Json?
+  updatedAt DateTime @updatedAt @default(now())
+}
+
 model OrganicPost {
   id String @id
   entityId String
