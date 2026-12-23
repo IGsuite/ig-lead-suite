@@ -6,9 +6,26 @@ import type { Brand, Reply } from "@/lib/types";
 
 type JsonRow = Record<string, unknown>;
 type SenderCompany = Pick<Brand, "id" | "domain" | "phoneNumbers">;
+class ProviderReadError extends Error {
+  constructor(readonly status: number) {
+    super(status === 404 ? "not_found" : "provider_unavailable");
+  }
+}
+// Never surface fetch URLs, credentials or provider response bodies in readiness.
+function emailReadFailure(error: unknown): string {
+  if (error instanceof ProviderReadError) {
+    const action = error.status === 401 || error.status === 403
+      ? "Smartlead rejected API access. Review the active API key and its permissions."
+      : error.status === 404 ? "Smartlead could not find this company's mapped campaign or reporting endpoint. Review the campaign mapping."
+      : error.status === 429 ? "Smartlead is rate limiting requests. Try the check again later."
+      : "Smartlead did not complete the request. Try the check again later.";
+    return `${action} (HTTP ${error.status})`;
+  }
+  return "The provider could not be reached or returned an unreadable response. Try the check again later.";
+}
 async function read(url: string, key?: string): Promise<JsonRow> {
   const response = await fetch(url, { headers: key ? { Authorization: `Bearer ${key}` } : undefined, cache: "no-store", signal: AbortSignal.timeout(10000) });
-  if (!response.ok) throw new Error(response.status === 404 ? "not_found" : "provider_unavailable");
+  if (!response.ok) throw new ProviderReadError(response.status);
   return response.json();
 }
 function gate(brand: SenderCompany, channel: "email" | "sms"): ReadinessCheck {
@@ -73,12 +90,12 @@ export async function companyEmailReadiness(brand: SenderCompany): Promise<Readi
     const own = rows.filter(a => mailboxBelongsToCompany(a.from_email, brand.domain));
     const connected = own.some(a => a.is_smtp_success === true || a.is_smtp_success === 1);
     sender.state = connected ? "active" : "needs_attention";
-    sender.detail = accountCheck.status === "rejected" ? "This company's live mailbox check could not be completed. Refresh or review its provider account." : own.length ? `${own.map(a => String(a.from_email)).join(", ")} · ${connected ? "Sending mailbox connection verified by Smartlead." : "Smartlead has not confirmed the sending mailbox connection."}` : "The mapped provider campaign has no confirmed sender matching this company's domain. Review the mailbox assignment.";
+    sender.detail = accountCheck.status === "rejected" ? emailReadFailure(accountCheck.reason) : own.length ? `${own.map(a => String(a.from_email)).join(", ")} · ${connected ? "Sending mailbox connection verified by Smartlead." : "Smartlead has not confirmed the sending mailbox connection."}` : "The mapped provider campaign has no confirmed sender matching this company's domain. Review the mailbox assignment.";
     const hookRows: JsonRow[] = Array.isArray(hooks) ? hooks : Array.isArray(hooks.data) ? hooks.data : [];
     const endpointOk = hookRows.some(h => { try { const url = new URL(String(h.webhook_url)); return Boolean(process.env.EMAIL_WEBHOOK_SECRET?.trim()) && url.origin === process.env.PUBLIC_APP_URL?.replace(/\/$/, "") && url.pathname === "/api/webhooks/email" && url.searchParams.get("token") === process.env.EMAIL_WEBHOOK_SECRET?.trim(); } catch { return false; } });
     const imapOk = own.some(a => a.is_imap_success === true || a.is_imap_success === 1);
     tracking.state = imapOk && endpointOk ? "active" : "pending";
-    tracking.detail = imapOk && endpointOk ? "Smartlead confirms mailbox access and a matching CRM reply webhook. A live reply test confirms end-to-end delivery." : accountCheck.status === "rejected" ? "Mailbox reply access could not be checked. Reply tracking is not confirmed." : hookCheck.status === "rejected" ? "The CRM reply webhook could not be checked. Reply tracking is not confirmed." : "Mailbox reply access or the CRM reply webhook still needs confirmation.";
+    tracking.detail = imapOk && endpointOk ? "Smartlead confirms mailbox access and a matching CRM reply webhook. A live reply test confirms end-to-end delivery." : accountCheck.status === "rejected" ? `Mailbox reply access is not confirmed. ${emailReadFailure(accountCheck.reason)}` : hookCheck.status === "rejected" ? `The CRM reply webhook is not confirmed. ${emailReadFailure(hookCheck.reason)}` : "Mailbox reply access or the CRM reply webhook still needs confirmation.";
   } catch { sender.state = "needs_attention"; sender.detail = "This company's live mailbox check could not be completed. Refresh or review its provider account."; }
   return [sender, ...checks];
 }
