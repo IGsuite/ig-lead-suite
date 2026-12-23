@@ -1,1 +1,1 @@
-export const MARKETING_RELEASE='2026-12-22.5';
+export const MARKETING_RELEASE='2026-12-22.6';
