@@ -20,6 +20,7 @@ import {
   Megaphone,
   Settings,
   Share2,
+  Sparkles,
   ShieldOff,
   UserCog,
   Users,
@@ -38,6 +39,7 @@ const nav = [
   { href: "/leads", label: "Leads", icon: Users },
   { href: "/campaigns", label: "Campaigns", icon: Megaphone },
   { href: "/social", label: "Social Media", icon: Share2 },
+  { href: "/social/studio", label: "Marketing AI Studio", icon: Sparkles },
   { href: "/creatives", label: "Ads", icon: Images },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/autopilot", label: "Autopilot", icon: FerrisWheel },
@@ -88,6 +90,7 @@ export function AppSidebar() {
       </div>
       <nav className="flex flex-1 flex-col gap-1 p-3">
         {nav.filter(item=>{
+          if(item.href==='/social/studio'&&company?.id&&company.id!=='abstract')return false;
           if(item.href === "/alerts/applications" && embedded && workspaceEntity !== null && workspaceEntity !== "abstract")return false;
           if(embedded && ["/users","/settings","/company-setup"].includes(item.href))return false;
           if(embedded && workspaceEntity !== null && ["/autopilot","/opt-outs"].includes(item.href))return false;

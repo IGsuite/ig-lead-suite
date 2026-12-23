@@ -17,7 +17,7 @@ export function companyAppearance(candidate:string|null|undefined,user:Appearanc
  const brand=brands[id],palette=companyThemes[brand.palette];
  return {id,paletteId:brand.palette,...palette,logo:'/email-assets/company-logos/'+brand.logo,wordmark:brand.wordmark||false};
 }
-export const companyAwareRoutes=new Set(['/inbox','/campaigns','/campaigns/new','/campaigns/calendar','/social','/creatives','/calendar','/reports','/setup','/company-setup','/marketing-workflows']);
+export const companyAwareRoutes=new Set(['/inbox','/campaigns','/campaigns/new','/campaigns/calendar','/social','/social/studio','/creatives','/calendar','/reports','/setup','/company-setup','/marketing-workflows']);
 export function companyRouteHint(pathname:string,entity:string|null){
  const detail=/\/brands\/([^/]+)$/.exec(pathname);
  return detail?detail[1]:companyAwareRoutes.has(pathname)?entity:null;
