@@ -7,9 +7,11 @@ import { getPrisma } from "@/lib/db";
 import { setupCatalog, setupStatuses, type SetupStatus } from "@/lib/company-setup";
 import { setupReadiness, type CompanyGoLive, type ReadinessCheck } from "@/lib/go-live";
 import { companyEmailReadiness, companySmsReadiness } from "@/lib/go-live-providers";
+import { nativeCompanyReadiness } from "@/lib/native-company-readiness";
 
 export async function GET(request: Request) {
   const denied = await requireApiSession(); if (denied) return denied;
+  if(process.env.COMMAND_CENTER_ONLY === "true")return nativeCompanyReadiness(request);
   const session = await getSession();
   const data = await getData({ leadLimit: 0 });
   const companies = data.brands.filter(b => canAccessEntity(session, b.id)).map(b => ({ id: b.id, name: b.name }));
