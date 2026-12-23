@@ -4,6 +4,18 @@ import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 import {studioActor,studioTransition,studioCommandSchema,type StudioContent,type StudioState} from '../src/lib/marketing-studio';
 import {workspaceRequestAllowed,type WorkspaceGrant} from '../src/lib/command-center-contract';
+import {resolveCreativeAiMode} from '../src/lib/creative-ai';
+
+test('deployed AI uses the SDK request identity without requiring a copied API key',()=>{
+ const keys=['AI_GATEWAY_API_KEY','VERCEL_OIDC_TOKEN','GOOGLE_GENERATIVE_AI_API_KEY','GEMINI_API_KEY','VERCEL'] as const;
+ const previous=keys.map(key=>process.env[key]);
+ try{
+  for(const key of keys)delete process.env[key];
+  assert.equal(resolveCreativeAiMode().mode,'demo');
+  process.env.VERCEL='1';
+  assert.deepEqual(resolveCreativeAiMode(),{mode:'live',provider:'gateway',modelId:'google/gemini-3.5-flash'});
+ }finally{keys.forEach((key,i)=>{if(previous[i]===undefined)delete process.env[key];else process.env[key]=previous[i]});}
+});
 const content:StudioContent={platform:'tiktok',format:'reel',intent:'humor',title:'One quick thing',brief:'A relatable office joke',headline:'One quick thing',caption:'The task brought its whole family.',script:'0–5s: carry files. 5–12s: reveal stack.',visualBrief:'One person holding an enormous pile of folders. Unique source clip.',assetId:null,proposedAt:'2027-01-01T18:00:00.000Z'};
 const owner={id:'owner@example.com',owner:true,canWrite:true},staff={id:'alina@example.com',owner:false,canWrite:true};
 const draft=():StudioState=>({status:'draft',revision:1,contentVersion:1,approvedContentVersion:null,approvedBy:null,approvedAt:null,plannedAt:null,reviewNote:'',content});

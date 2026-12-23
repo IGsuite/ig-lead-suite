@@ -81,7 +81,10 @@ function googleApiKey(): string | undefined {
 function gatewayConfigured(): boolean {
   return Boolean(
     process.env.AI_GATEWAY_API_KEY?.trim() ||
-      process.env.VERCEL_OIDC_TOKEN?.trim(),
+      process.env.VERCEL_OIDC_TOKEN?.trim() ||
+      // Deployed SDK requests read Vercel's per-invocation OIDC header.
+      // That short-lived identity is not necessarily a process environment value.
+      process.env.VERCEL === "1",
   );
 }
 
