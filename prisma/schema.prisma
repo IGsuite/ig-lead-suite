@@ -168,6 +168,7 @@ model Entity {
   socialCampaigns  SocialCampaign[]
   socialConnections SocialConnection[]
   organicPosts OrganicPost[]
+  studioDrafts MarketingStudioDraft[]
   organicProviderSnapshot OrganicProviderSnapshot?
   sendEvents       LeadSendEvent[]
   seoProject       SeoProject?
@@ -622,6 +623,43 @@ model TiktokOrganicSnapshot {
   state String
   report Json?
   updatedAt DateTime @updatedAt @default(now())
+}
+
+model MarketingStudioDraft {
+  id String @id
+  entityId String
+  entity Entity @relation(fields:[entityId], references:[id], onDelete:NoAction, onUpdate:NoAction)
+  content Json
+  status String @default("draft")
+  revision Int @default(1)
+  contentVersion Int @default(1)
+  approvedContentVersion Int?
+  approvedBy String?
+  approvedAt DateTime?
+  plannedAt DateTime?
+  reviewNote String @default("")
+  createdBy String
+  updatedBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  events MarketingStudioEvent[]
+  @@index([entityId,status,updatedAt])
+}
+
+model MarketingStudioEvent {
+  id String @id
+  entityId String
+  draftId String?
+  draft MarketingStudioDraft? @relation(fields:[draftId], references:[id], onDelete:NoAction, onUpdate:NoAction)
+  action String
+  actor String
+  revision Int
+  snapshot Json?
+  note String @default("")
+  createdAt DateTime @default(now())
+  @@index([entityId,createdAt])
+  @@index([draftId,createdAt])
+  @@index([actor,action,createdAt])
 }
 
 model OrganicPost {

@@ -14,6 +14,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePlatform } from "@/hooks/use-platform";
 import type { CalendarEntry } from "@/lib/marketing-calendar";
+import type {StudioContent} from '@/lib/marketing-studio';
+import type {MarketingPlanItem} from '@/lib/calendar-overview';
 import { filterMarketingPlan, marketingKindLabel, marketingPlanItems } from "@/lib/calendar-overview";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +23,7 @@ const field="w-full rounded-md border border-[color:var(--ink-border)] bg-[color
 const weekdays=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const months=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const kindStyle={email:"border-l-emerald-600",sms:"border-l-blue-500",meta:"border-l-violet-500",tiktok:"border-l-rose-500",google_ads:"border-l-amber-500",seo:"border-l-teal-500"};
-type MonthPlan={month:string;entries:CalendarEntry[];enabled:boolean};
+type MonthPlan={month:string;entries:CalendarEntry[];enabled:boolean;studio:{id:string;content:StudioContent;plannedAt:string}[]};
 
 function CalendarOverviewInner(){
   const {data,loading,error,refresh}=usePlatform();
@@ -38,7 +40,9 @@ function CalendarOverviewInner(){
     try{
       const response=await fetch(`/api/marketing-calendar?brandId=all&month=${month}`,{signal});
       const json=await response.json();if(!response.ok)throw new Error(json.error||"Calendar could not load");
-      if(!signal?.aborted){setPlan({month,entries:json.entries,enabled:json.enabled});setPlanError("");}
+      const studioResponse=await fetch('/api/creatives/studio?view=calendar',{signal}).catch(()=>null);
+      const studio=studioResponse?.ok?(await studioResponse.json()).drafts:[];
+      if(!signal?.aborted){setPlan({month,entries:json.entries,enabled:json.enabled,studio});setPlanError("");}
     }catch(e){if(!signal?.aborted)setPlanError(e instanceof Error?e.message:"Calendar could not load");}
   },[month]);
   useEffect(()=>{const controller=new AbortController();void Promise.resolve().then(()=>load(controller.signal));return ()=>controller.abort();},[load]);
@@ -48,7 +52,11 @@ function CalendarOverviewInner(){
   if(error||!data)return <ErrorPanel message={error||"Workspace unavailable"} onRetry={refresh}/>;
   const visibleBrands=brandId==="all"?data.brands:data.brands.filter(b=>b.id===brandId);
   const programs=[...new Set(visibleBrands.flatMap(b=>b.programs))];
-  const allItems=marketingPlanItems(data.brands,plan?.month===month?plan.entries:[],data.socialCampaigns||[],data.messageTemplates||[],platformAudienceCatalog(data));
+  const studioItems:MarketingPlanItem[]=(plan?.month===month?plan.studio:[]).filter(()=>data.brands.some(b=>b.id==='abstract')).map(d=>{
+    const day=new Date(d.plannedAt).toLocaleDateString('en-CA',{timeZone:'America/New_York'});
+    return {id:`studio:${d.id}`,brandId:'abstract',company:'Abstract Capital Group',title:d.content.title,programs:[],kind:d.content.platform==='tiktok'?'tiktok':'meta',startDate:day,endDate:day,time:new Date(d.plannedAt).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit'})+' New York',status:'Owner approved · planning only',href:'/social/studio?entity=abstract',detail:'Approved content plan. It has not been scheduled at a social provider and publication is not confirmed.',planningOnly:true};
+  });
+  const allItems=[...marketingPlanItems(data.brands,plan?.month===month?plan.entries:[],data.socialCampaigns||[],data.messageTemplates||[],platformAudienceCatalog(data)),...studioItems];
   const items=filterMarketingPlan(allItems,{month,brandId,kind,program});
   const first=new Date(month+"-01T12:00:00Z"),offset=first.getUTCDay();
   const days=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
