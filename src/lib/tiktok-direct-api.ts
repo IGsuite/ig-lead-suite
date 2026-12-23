@@ -6,7 +6,7 @@ import type {SessionPayload} from './auth';
 import {canManageIntegration} from './integration-companies';
 import {accountVaultConfigured,encryptAccountPassword,decryptAccountPassword} from './account-vault';
 import {readDirectConfig,saveDirectConfig,readDirectPublic,syncDirectTiktok} from './tiktok-direct-store';
-import {TIKTOK_REDIRECT,TIKTOK_SCOPES,exchangeDirectToken,fetchDirectReport,validateDirectPending} from './tiktok-direct';
+import {TIKTOK_REDIRECT,TIKTOK_SCOPES,directClientKeySchema,exchangeDirectToken,fetchDirectReport,validateDirectPending} from './tiktok-direct';
 import {getPrisma} from './db';
 const cookieName='abstract_tiktok_oauth';
 const headers={'Cache-Control':'no-store, private',Pragma:'no-cache'};
@@ -17,7 +17,7 @@ export async function directRead(session:SessionPayload|null){
  return json({...state,owner,revision:source?.row?.revision??0,configured:!!source?.config,clientKey:source?.config?.clientKey??'',mode:source?.config?.mode??'sandbox',authorized:!!source?.config?.token&&!source.config.revoked,callbackUrl:TIKTOK_REDIRECT});
 }
 const input=z.discriminatedUnion('action',[
- z.object({action:z.literal('configure_direct'),entityId:z.literal('abstract'),revision:z.number().int().min(0),clientKey:z.string().regex(/^[A-Za-z0-9_-]{5,100}$/),clientSecret:z.string().min(8).max(2048),mode:z.enum(['sandbox','production']),approved:z.literal(true)}).strict(),
+ z.object({action:z.literal('configure_direct'),entityId:z.literal('abstract'),revision:z.number().int().min(0),clientKey:directClientKeySchema,clientSecret:z.string().min(8).max(2048),mode:z.enum(['sandbox','production']),approved:z.literal(true)}).strict(),
  z.object({action:z.enum(['start_direct','refresh_direct','disconnect_direct']),entityId:z.literal('abstract'),revision:z.number().int().min(0),approved:z.literal(true)}).strict()
 ]);
 export async function directAction(request:Request,raw:unknown,session:SessionPayload|null){
@@ -32,7 +32,7 @@ export async function directAction(request:Request,raw:unknown,session:SessionPa
  }
  if(body.action==='disconnect_direct'){const saved=await saveDirectConfig({...config,token:null,revoked:true},body.revision,session.email);await getPrisma().tiktokOrganicSnapshot.updateMany({where:{entityId:'abstract'},data:{state:'disconnected',sourceRevision:saved.revision}});return json({disconnected:true});}
  await syncDirectTiktok(session.email);return directRead(session);
- }catch{return json({error:'Direct TikTok setup could not complete. Check the fields, app approval and protected storage.'},422);}
+ }catch(error){return json({error:error instanceof z.ZodError?'Check the app environment, Client key and Client secret. Copy the app credentials from TikTok’s developer portal; do not use your TikTok password.':'Direct TikTok setup could not complete. Check the fields, app approval and protected storage.'},422);}
 }
 export async function directCallback(request:Request,session:SessionPayload|null){
  const jar=await cookies(),saved=jar.get(cookieName)?.value;jar.delete({name:cookieName,path:'/api/integrations/tiktok-direct/callback'});
