@@ -9,6 +9,12 @@ export class InboxProviderError extends Error {
   constructor(message: string, public uncertain = false) { super(message); }
 }
 
+/** Only our controlled provider errors may be shown; raw fetch/parser errors can contain private URLs. */
+export function emailHistoryFailureMessage(error:unknown){
+  const reason=error instanceof InboxProviderError?` ${error.message}`:'';
+  return `Original formatted history could not be verified.${reason} Saved conversation text is shown below; images and attachments may be missing.`;
+}
+
 async function smartlead(path: string): Promise<Fields> {
   const key = process.env.SMARTLEAD_API_KEY?.trim();
   if (!key) throw new InboxProviderError("Email replies are not configured on this server");

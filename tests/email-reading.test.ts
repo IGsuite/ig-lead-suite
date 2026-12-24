@@ -1,7 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {allowedEmailAttachmentUrl,readEmailConversation,readEmailAttachment} from '../src/lib/providers/inbox';
+import {allowedEmailAttachmentUrl,readEmailConversation,readEmailAttachment,emailHistoryFailureMessage,InboxProviderError} from '../src/lib/providers/inbox';
 import type {Reply,Brand} from '../src/lib/types';
+
+test('history diagnostics expose controlled reasons but never raw private request errors',()=>{
+ assert.match(emailHistoryFailureMessage(new InboxProviderError('Email conversation lookup failed (429)')),/lookup failed \(429\)/);
+ assert.ok(!emailHistoryFailureMessage(new Error('https://private.invalid?api_key=fixture-secret')).includes('fixture-secret'));
+});
 test('attachment downloads never accept arbitrary hosts, local endpoints, credentials or insecure protocols',()=>{
  for(const url of ['http://server.smartlead.ai/file','https://127.0.0.1/file','https://server.smartlead.ai.evil.invalid/file','https://user:secret@server.smartlead.ai/file','https://server.smartlead.ai:444/file','file:///etc/passwd','https://metadata.google.internal/file'])assert.equal(allowedEmailAttachmentUrl(url),null);
  assert.ok(allowedEmailAttachmentUrl('https://example-bucket.s3.amazonaws.com/file?signature=example'));
