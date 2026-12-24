@@ -9,6 +9,7 @@ import { requireApiSession } from "@/lib/api-auth";
 import { inboxSendingDisabledReason } from "@/lib/inbox-service";
 import { getPrisma, isNeonConfigured } from "@/lib/db";
 import { mapLead } from "@/lib/mappers";
+import {readEmailConversation,readEmailAttachment} from '@/lib/providers/inbox';
 
 type Context = { params: Promise<{ id: string }> };
 async function load(context: Context) {
@@ -28,10 +29,20 @@ async function load(context: Context) {
   return { data, reply };
 }
 
-export async function GET(_request: Request, context: Context) {
+export async function GET(request: Request, context: Context) {
   const loaded = await load(context);
   if (loaded.response) return loaded.response;
   const { data, reply } = loaded;
+  const brand=data.brands.find(b=>b.id===reply.brandId);
+  const params=new URL(request.url).searchParams;
+  if(params.has('attachmentIndex')){
+    if(reply.channel!=='email'||!brand)return NextResponse.json({error:'Email unavailable.'},{status:404});
+    const raw=params.get('attachmentIndex')||'',messageId=params.get('messageId')||'';
+    if(!/^\d{1,2}$/.test(raw)||!messageId||messageId.length>998)return NextResponse.json({error:'Choose an existing attachment.'},{status:400});
+    try{const file=await readEmailAttachment(reply,brand,messageId,Number(raw));return new Response(file.bytes,{headers:{'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(file.filename).replaceAll("'",'%27')}`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}});}catch{return NextResponse.json({error:'Attachment could not load from its original conversation. Open the original mailbox for unsupported or oversized files.'},{status:502});}
+  }
+  let original:Awaited<ReturnType<typeof readEmailConversation>>|undefined,originalError:string|undefined;
+  if(reply.channel==='email'&&brand){try{original=await readEmailConversation(reply,brand);}catch{originalError='Original formatted history could not be verified. Saved conversation text is shown below; images and attachments may be missing.';}}
   let disabledReason: string | undefined;
   disabledReason = inboxSendingDisabledReason(reply);
   try { assertReplyAllowed(data, reply); }
@@ -39,8 +50,8 @@ export async function GET(_request: Request, context: Context) {
   if (!reply.providerContext?.mailbox) disabledReason ||= "This older reply has no receiving identity. A new inbound message is needed before replying.";
   const inbound = data.replies.filter((r) => conversationKey(r) === conversationKey(reply))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  return NextResponse.json({ inbound, outbound: await listInboxSends(reply, data.replies), disabledReason,
-    from: reply.providerContext?.mailbox, to: reply.from }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ inbound, outbound: await listInboxSends(reply, data.replies), disabledReason,original,originalError,
+    from: original?.mailbox||reply.providerContext?.mailbox, to: reply.from }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(request: Request, context: Context) {
