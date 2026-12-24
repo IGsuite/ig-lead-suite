@@ -1,4 +1,5 @@
 import {leadSourceLabel} from "@/lib/manual-packages";
+import type {OrganicResults} from './organic-delivery';
 import type {Lead} from "@/lib/types";
 import type { CalendarEntry } from "@/lib/marketing-calendar";
 import type { Brand, MessageTemplate, SocialCampaign } from "@/lib/types";
@@ -12,7 +13,7 @@ export type MarketingPlanItem = {
 export const marketingKindLabel:Record<MarketingKind,string> = {email:"Email",sms:"Text",meta:"Meta · platform unspecified",instagram:"Instagram",facebook:"Facebook",linkedin:"LinkedIn",tiktok:"TikTok",google_ads:"Google Ads",seo:"SEO"};
 export const socialMarketingKinds = ["instagram","facebook","linkedin","tiktok","meta"] as const;
 
-export type CalendarOrganicPost = {id:string;platform:string;program:string;campaign:string;caption:string;status:string;scheduledAt:string|null;publishedAt:string|null;observedAt:string;evidence:string;freshness:{stale:boolean;verification:string}};
+export type CalendarOrganicPost = {id:string;platform:string;program:string;campaign:string;caption:string;status:string;scheduledAt:string|null;publishedAt:string|null;observedAt:string;evidence:string;freshness:{stale:boolean;verification:string;publicationAttention?:string|null};results?:OrganicResults|null};
 /** Read-only projection of recorded observations, never a provider scheduling action. */
 export function organicMarketingPlanItems(brand:{id:string;shortName:string},posts:CalendarOrganicPost[]):MarketingPlanItem[]{
  return posts.flatMap(post=>{
@@ -20,7 +21,9 @@ export function organicMarketingPlanItems(brand:{id:string;shortName:string},pos
   const instant=post.status==='published'?post.publishedAt:post.scheduledAt;
   if(!instant||!Number.isFinite(new Date(instant).getTime()))return [];
   const date=new Date(instant),day=date.toLocaleDateString('en-CA',{timeZone:'America/New_York'});
-  return [{id:`organic:${brand.id}:${post.id}`,brandId:brand.id,company:brand.shortName,title:post.campaign||post.program||'Social post',programs:post.program?[post.program]:[],kind:post.platform as MarketingKind,startDate:day,endDate:day,time:date.toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit'})+' New York',status:post.status+(post.freshness.stale?' · recheck due':''),href:`/social?entity=${encodeURIComponent(brand.id)}&platform=organic#post-${encodeURIComponent(post.id)}`,detail:`${post.caption || 'No caption saved.'}\nEvidence: ${post.evidence==='provider_api'?'Provider API':'Manual provider review'} · Last observed: ${new Date(post.observedAt).toLocaleString('en-US',{timeZone:'America/New_York'})} New York.`,planningOnly:post.status==='draft',dateRange:false}];
+  const attention=post.freshness.publicationAttention==='unconfirmed'?' · awaiting publication confirmation':'';
+  const results=post.results?`\n${post.results.dated?'Dated saved results':'Provider results'}: ${Object.entries(post.results.metrics).map(([key,value])=>`${key}: ${value===null?'unavailable':value}`).join(' · ')}\nResults checked: ${new Date(post.results.checkedAt).toLocaleString('en-US',{timeZone:'America/New_York'})} New York.`:'\nResults: not yet available for this recorded post.';
+  return [{id:`organic:${brand.id}:${post.id}`,brandId:brand.id,company:brand.shortName,title:post.campaign||post.program||'Social post',programs:post.program?[post.program]:[],kind:post.platform as MarketingKind,startDate:day,endDate:day,time:date.toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit'})+' New York',status:post.status+attention+(post.freshness.stale?' · recheck due':''),href:`/social?entity=${encodeURIComponent(brand.id)}&platform=organic#post-${encodeURIComponent(post.id)}`,detail:`${post.caption || 'No caption saved.'}\nEvidence: ${post.evidence==='provider_api'?'Provider API':'Manual provider review'} · Last observed: ${new Date(post.observedAt).toLocaleString('en-US',{timeZone:'America/New_York'})} New York.${attention?'\nPublication is more than 30 minutes overdue for confirmation. Check the native platform; this is not a confirmed failure.':''}${results}`,planningOnly:post.status==='draft',dateRange:false}];
  });
 }
 
