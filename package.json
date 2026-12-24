@@ -15,7 +15,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
     "db:migrate:deploy": "prisma migrate deploy",
-    "db:migrate:status": "prisma migrate status"
+    "db:migrate:status": "prisma migrate status",
+    "prebuild": "node scripts/prepare-pdf-worker.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.95",
@@ -37,6 +38,7 @@
     "next-themes": "^0.4.6",
     "nodemailer": "^10.1.7",
     "papaparse": "^5.7.0",
+    "pdfjs-dist": "6.5.438",
     "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
