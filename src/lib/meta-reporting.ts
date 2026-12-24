@@ -45,6 +45,7 @@ export const metaStoredSchema = z.object({
   entityId: integrationCompany, binding:metaBindingSchema.optional(), accessToken: z.string(), appSecret: z.string(),
   adAccountId: metaAssetId.optional(), snapshot: metaSnapshotSchema,
   revoked: z.boolean().default(false), lastFailureAt: z.iso.datetime().optional(),
+  renewal: z.object({lastAttemptAt:z.iso.datetime(),lastSuccessAt:z.iso.datetime().optional(),nextAttemptAt:z.iso.datetime(),failed:z.boolean()}).strict().optional(),
 }).strict();
 export type MetaStored = z.infer<typeof metaStoredSchema>;
 
