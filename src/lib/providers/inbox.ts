@@ -1,9 +1,23 @@
 import { emailAddress, mailboxMatchesBrand, phoneIdentity } from "@/lib/reply-routing";
 import type { Brand, Reply } from "@/lib/types";
+import addressparser from 'nodemailer/lib/addressparser';
 
 type Fields = Record<string, unknown>;
 const obj = (value: unknown): Fields => value && typeof value === "object" ? value as Fields : {};
 const text = (value: unknown): string => typeof value === "string" || typeof value === "number" ? String(value) : "";
+
+/** Parse provider display-name/quoted headers without dropping additional recipients. */
+function headerAddresses(value:unknown):string[]|null{
+  if(Array.isArray(value)){
+    if(!value.length||value.length>50)return null;
+    const parts=value.map(headerAddresses);return parts.some(p=>!p)?null:parts.flatMap(p=>p!);
+  }
+  if(typeof value!=='string'||!value.trim()||value.length>4096)return null;
+  const parsed=addressparser(value,{flatten:true});
+  if(!parsed.length||parsed.length>50||parsed.some(p=>!p.address))return null;
+  return parsed.map(p=>emailAddress(p.address));
+}
+const singleHeader=(value:unknown)=>{const addresses=headerAddresses(value);return addresses?.length===1?addresses[0]:'';};
 
 export class InboxProviderError extends Error {
   constructor(message: string, public uncertain = false) { super(message); }
@@ -50,9 +64,9 @@ async function verifiedEmailHistory(reply: Reply, brand: Brand, markup=false) {
   if (!latest || !statsId) throw new InboxProviderError("The provider has not supplied a reply thread yet. Check that its mailbox has received the client's reply.");
   const campaignAccounts = await smartlead(`/campaigns/${campaignId}/email-accounts`);
   const accounts = (Array.isArray(campaignAccounts) ? campaignAccounts : Array.isArray(campaignAccounts.data) ? campaignAccounts.data : [] as unknown[]).map(obj);
-  const recordedMailbox = emailAddress(text(history.from || history.from_email || history.email_account || latest.to || latest.to_email));
+  const recordedMailbox = singleHeader(history.from || history.from_email || history.email_account || latest.to || latest.to_email);
   if (context?.mailbox && emailAddress(context.mailbox) !== recordedMailbox) throw new InboxProviderError("The recorded mailbox does not match the provider's original sender");
-  if (emailAddress(text(history.to)) && emailAddress(text(history.to)) !== emailAddress(reply.from)) throw new InboxProviderError("Email conversation recipient does not match this lead");
+  if (history.to && singleHeader(history.to) !== emailAddress(reply.from)) throw new InboxProviderError("Email conversation recipient does not match this lead");
   if (!recordedMailbox || !mailboxMatchesBrand(recordedMailbox, brand)) throw new InboxProviderError("The original sender mailbox is not assigned to this brand");
   // A campaign using multiple brands cannot safely select a sender implicitly.
   if (!accounts.length || accounts.some((a) => !mailboxMatchesBrand(text(a.from_email || a.email || a.username), brand)))
@@ -61,7 +75,7 @@ async function verifiedEmailHistory(reply: Reply, brand: Brand, markup=false) {
     throw new InboxProviderError("The original sender mailbox is no longer connected to the campaign");
   // Every visible message must belong to the verified mailbox/lead pair.
   const pair=new Set([recordedMailbox,emailAddress(reply.from)]);
-  if(messages.some(m=>[m.from||m.from_email,m.to||m.to_email].some(v=>v&&(!emailAddress(text(v))||!pair.has(emailAddress(text(v)))))))throw new InboxProviderError('Email history contains a different conversation identity.');
+  if(messages.some(m=>{const sender=m.from||m.from_email;if(sender&&headerAddresses(sender)?.length!==1)return true;return [sender,m.to||m.to_email].some(v=>{if(!v)return false;const addresses=headerAddresses(v);return !addresses||addresses.some(address=>!pair.has(address));});}))throw new InboxProviderError('Email history contains a different conversation identity.');
   return { campaignId, statsId, mailbox: recordedMailbox, messages };
 }
 
@@ -75,7 +89,7 @@ export async function readEmailConversation(reply:Reply,brand:Brand):Promise<{ma
   const body=text(m.email_body||m.html||m.body),plain=text(m.plain_text||m.text);
   const html=/<[a-z][^>]*>/i.test(body)?body:'';
   const attachments=Array.isArray(m.attachments)?m.attachments.slice(0,100).map((value,index)=>{const a=obj(value),contentId=text(a.content_id||a.contentId||a.cid).replace(/^<|>$/g,'').slice(0,500);return {index,filename:text(a.filename||a.file_name||a.name).slice(0,250)||'Attachment '+(index+1),size:typeof a.size==='number'?a.size:null,...(contentId?{contentId}:{})};}):[];
-  return {id:text(m.message_id||m.stats_id||m.id)||String(index),from:text(m.from||m.from_email)||(['reply','inbound'].includes(text(m.type||m.direction).toLowerCase())?reply.from:thread.mailbox),to:text(m.to||m.to_email),subject:text(m.subject).slice(0,998),time:text(m.time||m.received_at||m.sent_at),html:html.slice(0,512000),text:(plain||(!html?body:'')).slice(0,512000),truncated:body.length>512000||plain.length>512000,attachments};
+  return {id:text(m.message_id||m.stats_id||m.id)||String(index),from:singleHeader(m.from||m.from_email)||(['reply','inbound'].includes(text(m.type||m.direction).toLowerCase())?reply.from:thread.mailbox),to:(headerAddresses(m.to||m.to_email)||[]).join(', '),subject:text(m.subject).slice(0,998),time:text(m.time||m.received_at||m.sent_at),html:html.slice(0,512000),text:(plain||(!html?body:'')).slice(0,512000),truncated:body.length>512000||plain.length>512000,attachments};
  })};
 }
 
