@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {filterMarketingPlan,marketingPlanItems} from "../src/lib/calendar-overview";
+import {filterMarketingPlan,marketingPlanItems,organicMarketingPlanItems,type CalendarOrganicPost} from "../src/lib/calendar-overview";
 import type {CalendarEntry} from "../src/lib/marketing-calendar";
 import type {SocialCampaign} from "../src/lib/types";
 
@@ -18,6 +18,20 @@ test("calendar overview combines email, text and social date ranges without inve
   assert.equal(filterMarketingPlan(items,{month:"2026-10",brandId:"ahava",kind:"social",program:"Term Loans"}).length,1);
   assert.equal(filterMarketingPlan(items,{month:"2026-10",brandId:"abstract",kind:"email",program:"HELOC"}).length,1);
   assert.equal(filterMarketingPlan(items,{month:"2026-10",brandId:"abstract",kind:"sms",program:"all"}).length,0);
+});
+
+test('social observations retain platform, New York time and evidence without promoting plans to schedules',()=>{
+ const original:CalendarOrganicPost={id:'post1',platform:'instagram',program:'HELOC',campaign:'Your equity',caption:'Use equity for your next opportunity.',status:'scheduled',scheduledAt:'2027-01-02T00:30:00Z',publishedAt:null,observedAt:'2026-12-24T09:00:00Z',evidence:'manual_provider_review',freshness:{stale:false,verification:'manual_provider_review'}};
+ const before=JSON.stringify(original);
+ const rows=organicMarketingPlanItems(brands[0],[original,{...original,id:'fb',platform:'facebook'},{...original,id:'li',platform:'linkedin'},{...original,id:'tt',platform:'tiktok'},{...original,id:'nodate',scheduledAt:null},{...original,id:'bad',scheduledAt:'not a date'},{...original,id:'unknown',platform:'other'}]);
+ assert.equal(rows.length,4);assert.equal(rows[0].startDate,'2027-01-01');assert.match(rows[0].time,/07:30 PM New York/);assert.equal(rows[0].kind,'instagram');assert.equal(rows[0].status,'scheduled');assert.match(rows[0].detail,/Manual provider review/);assert.ok(rows[0].detail.includes(original.caption));assert.equal(JSON.stringify(original),before);
+ const filters={month:'2027-01',brandId:'abstract',kind:'social',program:'all'};
+ assert.equal(filterMarketingPlan(rows,filters).length,4);
+ for(const kind of ['instagram','facebook','linkedin','tiktok'])assert.equal(filterMarketingPlan(rows,{...filters,kind}).length,1);
+ assert.equal(filterMarketingPlan(rows,{...filters,brandId:'ahava'}).length,0);
+ assert.equal(filterMarketingPlan(rows,{...filters,kind:'meta'}).length,0);
+ const cancelled=organicMarketingPlanItems(brands[0],[{...original,status:'cancelled',freshness:{stale:true,verification:'manual_provider_review'}}])[0];
+ assert.equal(cancelled.status,'cancelled · recheck due');
 });
 test("overview excludes companies absent from the accessible company catalog and leaves source records unchanged",()=>{
  const before=JSON.stringify({entry,social});
