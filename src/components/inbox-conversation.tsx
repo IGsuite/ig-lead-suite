@@ -5,8 +5,11 @@ import { suiteFetch as fetch } from "@/lib/suite-url";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { InboxSend, Reply } from "@/lib/types";
+import type {ProviderEmailMessage} from '@/lib/providers/inbox';
+import ConversationAttachment from './conversation-attachment';
+import ConversationEmailBody from './conversation-email-body';
 
-type Conversation = { inbound: Reply[]; outbound: InboxSend[]; disabledReason?: string; from?: string; to: string };
+type Conversation = { inbound: Reply[]; outbound: InboxSend[]; disabledReason?: string; from?: string; to: string;original?:{mailbox:string;messages:ProviderEmailMessage[]};originalError?:string };
 const statuses: Record<InboxSend["status"], string> = {
   sending: "Awaiting confirmation — check before sending again",
   accepted: "Accepted for sending", delivered: "Delivered", failed: "Not sent", unknown: "Status unknown — check before sending again",
@@ -70,8 +73,10 @@ export function InboxConversation({ reply }: { reply: Reply }) {
   return <section className="mt-4 space-y-3 border-t border-[color:var(--ink-border)] pt-4" aria-label="Conversation">
     <h3 className="text-sm font-medium">Conversation</h3>
     {!conversation && !error ? <p className="text-sm">Loading conversation…</p> : null}
-    <div className="max-h-80 space-y-3 overflow-y-auto" aria-live="polite">
-      {history.map((message) => <div key={message.id} className="rounded-lg border border-[color:var(--ink-border)] p-3 text-sm">
+    {conversation?.originalError&&<p role="alert" className="rounded-lg border p-3 text-sm">{conversation.originalError}</p>}
+    {conversation?.original?.messages.map((message,index)=><article key={message.id+':'+index} className="rounded-lg border border-[color:var(--ink-border)] p-4" aria-label="Original email message"><p className="text-sm">{message.from} · {message.time?new Date(message.time).toLocaleString():'Time unavailable'}</p>{message.subject&&<h4 className="my-2 font-medium">{message.subject}</h4>}<ConversationEmailBody message={message} endpoint={endpoint}/>{message.truncated&&<p role="alert">This message exceeds the display limit; content is incomplete.</p>}{message.attachments.map(a=><ConversationAttachment key={a.index} filename={a.filename} href={endpoint+'?messageId='+encodeURIComponent(message.id)+'&attachmentIndex='+a.index}/>)}</article>)}
+    <div className="space-y-3" aria-live="polite">
+      {(conversation?.original?.messages.length?history.filter(m=>m.status):history).map((message) => <div key={message.id} className="rounded-lg border border-[color:var(--ink-border)] p-3 text-sm">
         <p className="text-xs text-[color:var(--ink-muted)]">{message.label} · {new Date(message.time).toLocaleString()}</p>
         <p className="mt-1 whitespace-pre-wrap break-words">{message.body}</p>
         {message.status ? <p className="mt-1 text-xs text-[color:var(--ink-muted)]">{message.status}</p> : null}

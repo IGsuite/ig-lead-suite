@@ -14,14 +14,18 @@ async function smartlead(path: string): Promise<Fields> {
   if (!key) throw new InboxProviderError("Email replies are not configured on this server");
   let response: Response;
   try { response = await fetch(`https://server.smartlead.ai/api/v1${path}${path.includes("?") ? "&" : "?"}api_key=${encodeURIComponent(key)}`,
-    { cache: "no-store", signal: AbortSignal.timeout(15_000) }); }
+    { cache: "no-store", redirect:'error', signal: AbortSignal.timeout(15_000) }); }
   catch { throw new InboxProviderError("Could not load the email conversation. Please try again."); }
   if (!response.ok) throw new InboxProviderError(`Email conversation lookup failed (${response.status})`);
-  return obj(await response.json());
+  if(Number(response.headers.get('content-length')||0)>6*1024*1024)throw new InboxProviderError('Email history exceeds the supported display size.');
+  const reader=response.body?.getReader();if(!reader)throw new InboxProviderError('Email history unavailable.');
+  const chunks:Uint8Array[]=[];let size=0;
+  for(;;){const part=await reader.read();if(part.done)break;size+=part.value.length;if(size>6*1024*1024){await reader.cancel();throw new InboxProviderError('Email history exceeds the supported display size.');}chunks.push(part.value);}
+  return obj(JSON.parse(Buffer.concat(chunks).toString('utf8')));
 }
 
 /** Resolve a real thread; never substitute a new campaign send or another brand's mailbox. */
-export async function resolveEmailThread(reply: Reply, brand: Brand): Promise<{ campaignId: string; statsId: string; mailbox: string }> {
+async function verifiedEmailHistory(reply: Reply, brand: Brand, markup=false) {
   const context = reply.providerContext;
   const campaignId = context?.campaignId || process.env[`SMARTLEAD_CAMPAIGN_${brand.id.toUpperCase()}`]?.trim();
   if (!campaignId || !/^\d+$/.test(campaignId)) throw new InboxProviderError("This reply has no email campaign reference. Reconnect or import its original conversation.");
@@ -31,7 +35,7 @@ export async function resolveEmailThread(reply: Reply, brand: Brand): Promise<{ 
   if (!membership.some((c) => text(c.campaign_id) === campaignId)) throw new InboxProviderError("Recipient is not in the original email campaign");
   const leadId = text(lead.id);
   if (!/^\d+$/.test(leadId)) throw new InboxProviderError("Email provider lead reference is missing");
-  const history = await smartlead(`/campaigns/${campaignId}/leads/${leadId}/message-history?show_plain_text_response=true`);
+  const history = await smartlead(`/campaigns/${campaignId}/leads/${leadId}/message-history?show_plain_text_response=${markup?'false':'true'}`);
   const messages: Fields[] = (Array.isArray(history.history) ? history.history : Array.isArray(history.messages) ? history.messages : []).map(obj);
   const inbound = messages.filter((m) => ["reply", "inbound"].includes(text(m.type || m.direction).toLowerCase()));
   const latest = inbound.sort((a, b) => Date.parse(text(b.time || b.received_at || b.sent_at)) - Date.parse(text(a.time || a.received_at || a.sent_at)))[0];
@@ -49,7 +53,41 @@ export async function resolveEmailThread(reply: Reply, brand: Brand): Promise<{ 
     throw new InboxProviderError("This email campaign must use mailboxes belonging to this brand only");
   if (!accounts.some((a) => emailAddress(text(a.from_email || a.email || a.username)) === recordedMailbox))
     throw new InboxProviderError("The original sender mailbox is no longer connected to the campaign");
-  return { campaignId, statsId, mailbox: recordedMailbox };
+  // Every visible message must belong to the verified mailbox/lead pair.
+  const pair=new Set([recordedMailbox,emailAddress(reply.from)]);
+  if(messages.some(m=>[m.from||m.from_email,m.to||m.to_email].some(v=>v&&(!emailAddress(text(v))||!pair.has(emailAddress(text(v)))))))throw new InboxProviderError('Email history contains a different conversation identity.');
+  return { campaignId, statsId, mailbox: recordedMailbox, messages };
+}
+
+export async function resolveEmailThread(reply:Reply,brand:Brand){const {campaignId,statsId,mailbox}=await verifiedEmailHistory(reply,brand);return {campaignId,statsId,mailbox};}
+
+export type ProviderEmailMessage={id:string;from:string;to:string;subject:string;time:string;html:string;text:string;truncated:boolean;attachments:{index:number;filename:string;size:number|null;contentId?:string}[]};
+export async function readEmailConversation(reply:Reply,brand:Brand):Promise<{mailbox:string;messages:ProviderEmailMessage[]}>{
+ const thread=await verifiedEmailHistory(reply,brand,true);
+ if(thread.messages.length>200)throw new InboxProviderError('This conversation exceeds the 200-message display limit.');
+ return {mailbox:thread.mailbox,messages:thread.messages.map((m,index)=>{
+  const body=text(m.email_body||m.html||m.body),plain=text(m.plain_text||m.text);
+  const html=/<[a-z][^>]*>/i.test(body)?body:'';
+  const attachments=Array.isArray(m.attachments)?m.attachments.slice(0,100).map((value,index)=>{const a=obj(value),contentId=text(a.content_id||a.contentId||a.cid).replace(/^<|>$/g,'').slice(0,500);return {index,filename:text(a.filename||a.file_name||a.name).slice(0,250)||'Attachment '+(index+1),size:typeof a.size==='number'?a.size:null,...(contentId?{contentId}:{})};}):[];
+  return {id:text(m.message_id||m.stats_id||m.id)||String(index),from:text(m.from||m.from_email)||(['reply','inbound'].includes(text(m.type||m.direction).toLowerCase())?reply.from:thread.mailbox),to:text(m.to||m.to_email),subject:text(m.subject).slice(0,998),time:text(m.time||m.received_at||m.sent_at),html:html.slice(0,512000),text:(plain||(!html?body:'')).slice(0,512000),truncated:body.length>512000||plain.length>512000,attachments};
+ })};
+}
+
+export function allowedEmailAttachmentUrl(value:string){
+ try{const url=new URL(value);return url.protocol==='https:'&&!url.username&&!url.password&&(!url.port||url.port==='443')&&['smartlead.ai','amazonaws.com','cloudfront.net','googleusercontent.com'].some(host=>url.hostname===host||url.hostname.endsWith('.'+host))?url:null;}catch{return null;}
+}
+export async function readEmailAttachment(reply:Reply,brand:Brand,messageId:string,index:number){
+ const history=await verifiedEmailHistory(reply,brand,true);
+ const message=history.messages.find((m,i)=>(text(m.message_id||m.stats_id||m.id)||String(i))===messageId);
+ const attachment=message&&Array.isArray(message.attachments)?obj(message.attachments[index]):null;
+ if(!attachment)throw new InboxProviderError('Attachment is not part of this conversation.');
+ const url=allowedEmailAttachmentUrl(text(attachment.url||attachment.file_url||attachment.download_url||attachment.attachment_url));
+ if(!url)throw new InboxProviderError('The provider has not supplied a supported attachment download. Open the original mailbox for this file.');
+ const response=await fetch(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000)});
+ if(!response.ok||Number(response.headers.get('content-length')||0)>15*1024*1024)throw new InboxProviderError('Attachment unavailable or exceeds 15 MB.');
+ const reader=response.body?.getReader();if(!reader)throw new InboxProviderError('Attachment unavailable.');
+ const chunks:Uint8Array[]=[];let size=0;for(;;){const next=await reader.read();if(next.done)break;size+=next.value.length;if(size>15*1024*1024){await reader.cancel();throw new InboxProviderError('Attachment exceeds 15 MB.');}chunks.push(next.value);}
+ return {bytes:Buffer.concat(chunks),filename:(text(attachment.filename||attachment.file_name||attachment.name)||'attachment').replace(/[\r\n\x00-\x1f\x7f/\\]/g,'_').slice(0,250)};
 }
 
 function escapeHtml(value: string) {
