@@ -1,4 +1,5 @@
 import { z } from "zod";
+import {publicationAttention} from './organic-delivery';
 
 export const organicPostInput = z.object({
   entityId: z.string().regex(/^[a-z0-9_-]{1,100}$/),
@@ -27,12 +28,13 @@ export const organicIdentity = (p: Pick<OrganicObservation, "entityId"|"platform
   JSON.stringify([p.entityId, p.platform, p.accountId, p.creativeId]);
 
 /** Only server-verified provider evidence establishes an automatically reconciled record. */
-export function organicFreshness(p: { observedAt: Date|string; evidence: string; status: string }, now = Date.now()) {
+export function organicFreshness(p: { observedAt: Date|string; evidence: string; status: string;scheduledAt?:Date|string|null }, now = Date.now()) {
   const age = now - new Date(p.observedAt).getTime();
   const tracked = !["draft", "cancelled"].includes(p.status);
   const automaticSync=p.evidence==="provider_api";
   const stale = tracked && (age > (automaticSync?45*60_000:48*3600_000) || age < -300_000 || !Number.isFinite(age));
-  return {automaticSync, verification: p.evidence, stale,
-    needsAttention: p.status === "failed" || p.status === "unknown" || stale,
+  const publication=publicationAttention({status:p.status,scheduledAt:p.scheduledAt??null},now);
+  return {automaticSync, verification: p.evidence, stale,publicationAttention:publication,
+    needsAttention: !!publication || stale,
     detail: automaticSync?"Exact provider identity verified; inspect the direct provider feed for its latest successful check.":"Manual observation. Linking requires an exact provider ID or a unique exact caption and publication time."};
 }
