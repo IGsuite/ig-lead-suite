@@ -57,3 +57,13 @@ test("matching uses only exact identities and refuses ambiguity, account differe
  for(const changed of [{accountId:"other"},{caption:"tomorrow"},{scheduledAt:new Date("2026-12-23T14:30:01Z")}])assert.equal(matchOrganicObservations([{...row,...changed}],[post]).length,0);
  assert.equal(matchOrganicObservations([{...row,providerPostId:post.id,caption:"Edited copy"}],[post]).length,1);
 });
+
+test('published matching tolerates bounded delivery delay but never account, ambiguity, early, late or cancelled records',()=>{
+ const row={id:'one',platform:'instagram',accountId:b.instagramId,caption:'Exact copy\n\nApply now.',status:'scheduled',scheduledAt:'2026-12-25T14:30:00Z',providerPostId:null};
+ const post={id:'17890000000000001',platform:'instagram',accountId:b.instagramId,caption:'Exact copy Apply now.',status:'published',scheduledAt:null,publishedAt:'2026-12-25T14:30:04.000Z',permalink:null,metrics:{likes:0,comments:0,shares:null,views:null,reach:null},metricsCheckedAt:now.toISOString()} as ProviderPost;
+ assert.equal(matchOrganicObservations([row],[post]).length,1);
+ for(const p of [{...post,accountId:'999'},{...post,publishedAt:'2026-12-25T14:29:59Z'},{...post,publishedAt:'2026-12-25T14:32:01Z'}])assert.equal(matchOrganicObservations([row],[p]).length,0);
+ assert.equal(matchOrganicObservations([row,{...row,id:'two'}],[post]).length,0);
+ assert.equal(matchOrganicObservations([row],[post,{...post,id:'17890000000000002'}]).length,0);
+ assert.equal(matchOrganicObservations([{...row,status:'cancelled'}],[post]).length,0);
+});

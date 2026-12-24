@@ -1,0 +1,9 @@
+# Organic post confirmation and results
+
+The Marketing calendar refreshes its authorized saved observations every minute and when focus returns. Exact provider-linked results appear in the daily detail with their check time; unavailable metrics are not zero and stale saved reports are labeled dated.
+
+The native service's existing connection monitor groups Abstract Instagram, Facebook and LinkedIn publication warnings by platform. A scheduled post still lacking publication confirmation after 30 minutes creates a warning; recorded failures create an action-needed alert. A missing item is never labeled a provider failure. Cancellation/draft records and TikTok are excluded. Existing alert acknowledgement/recovery behavior is retained. These checks do not schedule, send, retry or activate an agent.
+
+Published Meta matching still requires the same company-selected account, an exact normalized caption and a unique match in both directions. A provider publication timestamp may follow the recorded schedule by up to two minutes. Scheduled-to-scheduled matching remains exact. Existing exact IDs take precedence, while cancelled or draft observations never reconcile. Human-readable Instagram usernames in manual imports must be aligned to the verified connection's numeric account ID before reconciliation; never copy another company's identity.
+
+Facebook/Instagram supported API reads continue on the existing 15-minute native cron. LinkedIn reads require separately approved reporting access; until then a late LinkedIn confirmation warning requires checking its native queue. Meta native schedules may not appear on every Graph feed, so queue absence alone cannot establish failure. Browser/table refresh is not a provider read. No provider permissions, secrets, cron configuration, company ACLs, dispatch settings, TikTok hold or agents are changed by this patch.

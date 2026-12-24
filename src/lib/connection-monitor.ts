@@ -9,6 +9,7 @@ import { companyEmailReadiness, companySmsReadiness } from "@/lib/go-live-provid
 import { credentialHealth, reportHealth, connectionEventChange, DAY, type ConnectionFinding } from "@/lib/connection-health";
 import {syncMetaOrganic} from "@/lib/meta-organic-store";
 import {syncDirectTiktok,readDirectPublic} from '@/lib/tiktok-direct-store';
+import {organicDeliveryFindings} from '@/lib/organic-delivery';
 
 /** Only existing company mappings and fixed read-only provider endpoints are used.
  * No login passwords are opened, no credentials renewed, and no dispatch functions run. */
@@ -109,6 +110,10 @@ export async function monitorConnections(now = new Date()) {
     if (seo) {
       const broken = seo.automaticSync && (!process.env.AHREFS_API_KEY?.trim() || !!seo.syncError || !seo.lastCheckedAt || now.getTime()-seo.lastCheckedAt.getTime()>2*DAY);
       add("seo","ahrefs","SEO report feed",{state: !seo.automaticSync || broken ? "action_needed" : "healthy",detail:!seo.automaticSync ? "Reports are manual snapshots. Automatic SEO reporting is not connected." : broken ? "Automatic SEO reporting has no recent successful check. Review provider access and scheduled sync." : "Automatic SEO reporting has a successful recent check."});
+    }
+    if(entityId==='abstract'){
+      const posts=await db.organicPost.findMany({where:{entityId,platform:{in:['instagram','facebook','linkedin']},status:{in:['scheduled','published','failed','unknown']},scheduledAt:{gte:new Date(now.getTime()-30*DAY)}},select:{platform:true,status:true,scheduledAt:true}});
+      findings.push(...organicDeliveryFindings(entityId,posts,now));
     }
     await db.$transaction(async tx=>{
       for (const finding of findings.filter(f=>f.entityId===entityId)) {

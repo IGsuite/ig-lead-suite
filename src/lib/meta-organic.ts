@@ -135,11 +135,18 @@ export function retainOrganicEvidence(next: MetaOrganicReport, previous: MetaOrg
   return metaOrganicSchema.parse(merged);
 }
 
-type ObservationIdentity = {id:string;platform:string;accountId:string;caption:string;scheduledAt:Date|string|null;providerPostId:string|null};
-/** Only exact provider IDs, or unique exact caption+UTC-time identities, can establish a match. */
+type ObservationIdentity = {id:string;platform:string;accountId:string;caption:string;scheduledAt:Date|string|null;providerPostId:string|null;status?:string};
+/** Exact IDs or unique caption/time identities. A published post may have up to two minutes of provider delivery delay. */
 export function matchOrganicObservations(observations: ObservationIdentity[], posts: ProviderPost[]) {
-  const normalize = (value:string) => value.replace(/\r\n/g,"\n").normalize("NFC");
-  const candidates = (row:ObservationIdentity) => posts.filter(p=>p.platform===row.platform&&p.accountId===row.accountId&&(row.providerPostId ? row.providerPostId===p.id : !!row.caption && normalize(row.caption)===normalize(p.caption) && !!row.scheduledAt && new Date(row.scheduledAt).toISOString()===(p.scheduledAt || p.publishedAt)));
+  const normalize = (value:string) => value.replace(/\s+/g,' ').trim().normalize("NFC");
+  const candidates = (row:ObservationIdentity) => posts.filter(p=>{
+   if(row.status==='cancelled'||row.status==='draft')return false;
+   if(p.platform!==row.platform||p.accountId!==row.accountId)return false;
+   if(row.providerPostId)return row.providerPostId===p.id;
+   if(!row.caption||!normalize(row.caption)||normalize(row.caption)!==normalize(p.caption)||!row.scheduledAt)return false;
+   const scheduled=new Date(row.scheduledAt).getTime(),observed=Date.parse(p.scheduledAt||p.publishedAt||'');
+   return p.status==='published'?observed>=scheduled&&observed-scheduled<=120_000:scheduled===observed;
+  });
   const matches = observations.map(row=>({row,posts:candidates(row)})).filter(x=>x.posts.length===1);
   return matches.filter(x=>matches.filter(y=>y.posts[0].platform===x.posts[0].platform&&y.posts[0].accountId===x.posts[0].accountId&&y.posts[0].id===x.posts[0].id).length===1).map(x=>({observationId:x.row.id,post:x.posts[0]}));
 }
