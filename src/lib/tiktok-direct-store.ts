@@ -19,7 +19,8 @@ export async function syncDirectTiktok(actor='connection-monitor'){
  if(!acquired.length)return;
  let revision=0;
  try{let {row,config}=await readDirectConfig();if(!row||!config||config.revoked||!config.token)return;revision=row.revision;
- if(Date.parse(config.token.expiresAt)<Date.now()+5*60000){if(Date.parse(config.token.refreshExpiresAt)<=Date.now())throw Error('Renew reporting authorization');config={...config,token:await exchangeDirectToken(config,{refreshToken:config.token.refreshToken})};row=await saveDirectConfig(config,revision,actor);revision=row.revision;}
+ // Renew ahead of the 15-minute monitor interval, allowing a missed run without an expiry gap.
+ if(Date.parse(config.token.expiresAt)<Date.now()+45*60000){if(Date.parse(config.token.refreshExpiresAt)<=Date.now())throw Error('Renew reporting authorization');config={...config,token:await exchangeDirectToken(config,{refreshToken:config.token.refreshToken})};row=await saveDirectConfig(config,revision,actor);revision=row.revision;}
  const observations=await db.organicPost.findMany({where:{entityId:'abstract',platform:'tiktok',accountId:'abstractcapitalgroup'},orderBy:{updatedAt:'desc'},take:101});
  const report=await fetchDirectReport(config,observations.flatMap(o=>o.providerPostId?[o.providerPostId]:[]));
  await db.$transaction(async tx=>{await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('tiktok-direct:abstract'))::text`;const current=await tx.companyAccountCredential.findUnique({where:{entityId_key:{entityId:'abstract',key:TIKTOK_DIRECT_KEY}},select:{revision:true}});if(current?.revision!==revision)return;

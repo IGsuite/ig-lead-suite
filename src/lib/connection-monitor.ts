@@ -9,9 +9,10 @@ import { companyEmailReadiness, companySmsReadiness } from "@/lib/go-live-provid
 import { credentialHealth, reportHealth, connectionEventChange, DAY, type ConnectionFinding } from "@/lib/connection-health";
 import {syncMetaOrganic} from "@/lib/meta-organic-store";
 import {syncDirectTiktok,readDirectPublic} from '@/lib/tiktok-direct-store';
+import {renewAbstractMeta} from '@/lib/meta-token-renewal';
 
 /** Only existing company mappings and fixed read-only provider endpoints are used.
- * No login passwords are opened, no credentials renewed, and no dispatch functions run. */
+ * Authorized existing Meta/TikTok access may renew. No login passwords or dispatch functions are used. */
 export async function monitorConnections(now = new Date()) {
   let directState='not_connected';
   try{await syncDirectTiktok();directState=(await readDirectPublic()).state;}catch{directState='unavailable';}
@@ -58,7 +59,16 @@ export async function monitorConnections(now = new Date()) {
         if (kind === "meta") {
           // Each record retains its own verified company assets.
           integrationCompany.parse(entityId);
-          const config = metaStoredSchema.parse(raw);if(config.entityId!==entityId)throw Error("Wrong company record");
+          let config = metaStoredSchema.parse(raw);if(config.entityId!==entityId)throw Error("Wrong company record");
+          let sourceRevision=row.revision;
+          if(entityId==='abstract'&&!config.revoked){
+            const renewal=await renewAbstractMeta(config,fetch,now);
+            if(renewal.attempted){
+              const saved=await db.companyAccountCredential.updateMany({where:{id:row.id,revision:sourceRevision},data:{encryptedValue:encryptAccountPassword(JSON.stringify(renewal.config),entityId,row.key),revision:{increment:1},updatedBy:'connection-monitor'}});
+              if(!saved.count)continue;sourceRevision++;config=renewal.config;
+            }
+            add('meta_renewal','facebook','Automatic Meta access renewal',{state:renewal.failed?'warning':'healthy',detail:renewal.failed?'Automatic renewal needs attention. Existing valid access is retained; the monitor retries after one day. Reconnect if Meta requires account verification.':'Automatic renewal is enabled for Abstract’s existing reporting permissions. Access is renewed before expiry; no publishing or messaging permissions are added.'});
+          }
           let health = credentialHealth({...config,expiresAt:config.snapshot.expiresAt},now);
           if (health.state !== "action_needed") {
             try {
@@ -66,11 +76,11 @@ export async function monitorConnections(now = new Date()) {
               const {lastFailureAt: _failure, ...retained} = config;
               void _failure;
               // CAS prevents a concurrent disconnect or replacement from being overwritten.
-              const saved = await db.companyAccountCredential.updateMany({where:{id:row.id,revision:row.revision},data:{encryptedValue:encryptAccountPassword(JSON.stringify({...retained,snapshot}),entityId,row.key),revision:{increment:1},updatedBy:"connection-monitor"}});
+              const saved = await db.companyAccountCredential.updateMany({where:{id:row.id,revision:sourceRevision},data:{encryptedValue:encryptAccountPassword(JSON.stringify({...retained,snapshot}),entityId,row.key),revision:{increment:1},updatedBy:"connection-monitor"}});
               if (!saved.count) continue;
               if (health.state === "healthy") health = {state:"healthy",detail:"The expected company Page and configured reporting assets passed a live read check."};
             } catch {
-              const saved=await db.companyAccountCredential.updateMany({where:{id:row.id,revision:row.revision},data:{encryptedValue:encryptAccountPassword(JSON.stringify({...config,lastFailureAt:now.toISOString()}),entityId,row.key),revision:{increment:1},updatedBy:"connection-monitor"}});
+              const saved=await db.companyAccountCredential.updateMany({where:{id:row.id,revision:sourceRevision},data:{encryptedValue:encryptAccountPassword(JSON.stringify({...config,lastFailureAt:now.toISOString()}),entityId,row.key),revision:{increment:1},updatedBy:"connection-monitor"}});
               if(!saved.count)continue;
               health = {state:"action_needed",detail:"Meta could not verify reporting access. Review the selected company assets, permissions and credential; a temporary provider outage is also possible."};
             }
