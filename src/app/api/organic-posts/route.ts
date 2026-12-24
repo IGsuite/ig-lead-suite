@@ -7,6 +7,7 @@ import { getPrisma } from "@/lib/db";
 import { organicPostInput, organicFreshness } from "@/lib/organic-posts";
 import { MARKETING_RELEASE } from "@/lib/marketing-release";
 import {readMetaOrganicReport} from "@/lib/meta-organic-store";
+import {organicResults} from '@/lib/organic-delivery';
 
 export const runtime = "nodejs";
 const headers = {"Cache-Control":"no-store, private"};
@@ -27,7 +28,7 @@ export async function GET(request:Request) {
       db.companySetupEvent.findMany({where:{entityId,acknowledgedAt:null,OR:[{id:{startsWith:"connection:"}},{id:{startsWith:"delivery:"}}]},select:{id:true,createdAt:true},orderBy:{createdAt:"desc"},take:100}),
       readMetaOrganicReport(entityId),
     ]);
-    const rows=posts.slice(0,500).map(p=>({...p,freshness:organicFreshness(p)}));
+    const rows=posts.slice(0,500).map(p=>({...p,freshness:organicFreshness(p),results:organicResults(p,provider)}));
     const q=encodeURIComponent(entityId);
     return json({schemaVersion:1,release:MARKETING_RELEASE,company,generatedAt:new Date().toISOString(),refreshAfterSeconds:60,
       posts:rows,truncated:posts.length>500,
