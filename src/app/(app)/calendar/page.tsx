@@ -43,14 +43,16 @@ function CalendarOverviewInner(){
     if(!accessibleBrands)return;
     const controller=new AbortController();
     const brands=accessibleBrands.filter(b=>brandId==='all'||b.id===brandId);
-    void Promise.all(brands.map(async brand=>{
+    let running=false;
+    const poll=async()=>{if(running||controller.signal.aborted)return;running=true;try{await Promise.all(brands.map(async brand=>{
       try{
         const response=await fetch(`/api/organic-posts?entityId=${encodeURIComponent(brand.id)}`,{signal:controller.signal,cache:'no-store'});
         const body=await response.json();if(!response.ok)throw Error('Unavailable');
         return {items:organicMarketingPlanItems(brand,body.posts as CalendarOrganicPost[]),warning:body.truncated?`${brand.shortName}: only the first 500 saved posts were returned.`:''};
       }catch{return {items:[],warning:`${brand.shortName}: saved social posts could not load. This is not confirmation of an empty schedule.`};}
-    })).then(results=>{if(!controller.signal.aborted)setOrganic({scope:brandId,items:results.flatMap(r=>r.items),warnings:results.map(r=>r.warning).filter(Boolean)});});
-    return ()=>controller.abort();
+    })).then(results=>{if(!controller.signal.aborted)setOrganic({scope:brandId,items:results.flatMap(r=>r.items),warnings:results.map(r=>r.warning).filter(Boolean)});});}finally{running=false;}};
+    void poll();const timer=setInterval(()=>void poll(),60_000);window.addEventListener('focus',poll);
+    return ()=>{controller.abort();clearInterval(timer);window.removeEventListener('focus',poll);};
   },[accessibleBrands,brandId]);
   useEffect(()=>{if(selectedDate)detailsRef.current?.focus();},[selectedDate]);
   const load=useCallback(async(signal?:AbortSignal)=>{
