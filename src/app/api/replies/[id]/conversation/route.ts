@@ -9,7 +9,7 @@ import { requireApiSession } from "@/lib/api-auth";
 import { inboxSendingDisabledReason } from "@/lib/inbox-service";
 import { getPrisma, isNeonConfigured } from "@/lib/db";
 import { mapLead } from "@/lib/mappers";
-import {readEmailConversation,readEmailAttachment} from '@/lib/providers/inbox';
+import {readEmailConversation,readEmailAttachment,emailHistoryFailureMessage} from '@/lib/providers/inbox';
 
 type Context = { params: Promise<{ id: string }> };
 async function load(context: Context) {
@@ -42,7 +42,7 @@ export async function GET(request: Request, context: Context) {
     try{const file=await readEmailAttachment(reply,brand,messageId,Number(raw));return new Response(file.bytes,{headers:{'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(file.filename).replaceAll("'",'%27')}`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}});}catch{return NextResponse.json({error:'Attachment could not load from its original conversation. Open the original mailbox for unsupported or oversized files.'},{status:502});}
   }
   let original:Awaited<ReturnType<typeof readEmailConversation>>|undefined,originalError:string|undefined;
-  if(reply.channel==='email'&&brand){try{original=await readEmailConversation(reply,brand);}catch{originalError='Original formatted history could not be verified. Saved conversation text is shown below; images and attachments may be missing.';}}
+  if(reply.channel==='email'&&brand){try{original=await readEmailConversation(reply,brand);}catch(error){originalError=emailHistoryFailureMessage(error);}}
   let disabledReason: string | undefined;
   disabledReason = inboxSendingDisabledReason(reply);
   try { assertReplyAllowed(data, reply); }
