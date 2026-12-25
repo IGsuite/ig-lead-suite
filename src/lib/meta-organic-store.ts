@@ -2,7 +2,7 @@ import {randomUUID} from "node:crypto";
 import {getPrisma} from "./db";
 import {decryptAccountPassword,encryptAccountPassword} from "./account-vault";
 import {META_BINDINGS,META_CREDENTIAL_KEY,metaStoredSchema,type MetaStored} from "./meta-reporting";
-import {fetchMetaOrganic,matchOrganicObservations,META_ORGANIC_KEY,metaOrganicSchema,retainOrganicEvidence,type MetaOrganicReport} from "./meta-organic";
+import {fetchMetaOrganic,matchOrganicObservations,META_ORGANIC_KEY,metaOrganicSchema,retainOrganicEvidence,metaOrganicNeedsAttention,type MetaOrganicReport} from "./meta-organic";
 import {connectionEventChange} from "./connection-health";
 import {metaOrganicView,sharedMetaConnectionView} from "./meta-organic-view";
 
@@ -63,7 +63,7 @@ export async function syncMetaOrganic(entityId:string,actor="connection-monitor"
    const update=await tx.organicPost.updateMany({where:{id:oldPost.id,entityId,revision:oldPost.revision,accountId:post.accountId,platform:post.platform},data:{providerPostId:post.id,status:post.status,scheduledAt:post.scheduledAt?new Date(post.scheduledAt):oldPost.scheduledAt,publishedAt:post.publishedAt?new Date(post.publishedAt):null,permalink:post.permalink??oldPost.permalink,observedAt:now,evidence:"provider_api",revision:{increment:1}}});
    matched+=update.count;
   }
-  const needsAttention=[next.facebook,next.facebookScheduled,next.instagram].some(s=>s.state!=="verified")||!next.instagramInsightsAccess;
+  const needsAttention=metaOrganicNeedsAttention(next);
   const finding={entityId,key:"organic",itemKey:"facebook",title:"Direct organic posts and results",state:needsAttention?"action_needed" as const:"healthy" as const,detail:needsAttention?"A direct Meta post feed or insights permission needs attention. Open Organic calendar for per-platform access and dated evidence.":"Direct Meta post and schedule reads completed. Results are saved; no publishing actions were performed."};
   const eventId=`connection:${entityId}:organic`,event=await tx.companySetupEvent.findUnique({where:{id:eventId},select:{message:true,acknowledgedAt:true}}),change=connectionEventChange(finding,event,now);
   if(change)await tx.companySetupEvent.upsert({where:{id:eventId},create:{id:eventId,entityId,itemKey:"facebook",...change},update:change});
