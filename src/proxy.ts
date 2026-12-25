@@ -33,6 +33,7 @@ const PUBLIC_PATHS = [
   // These exact handlers enforce dedicated scheduler / integration credentials themselves.
   "/api/cron/seo",
   "/api/cron/connections",
+  "/api/cron/agent-pilot",
   "/api/integrations/seo/events",
   "/api/queues/dispatch",
   "/api/queues/lead-imports",

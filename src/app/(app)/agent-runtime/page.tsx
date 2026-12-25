@@ -1,0 +1,3 @@
+import {getSession} from '@/lib/auth';
+import RuntimeCheck from './runtime-check';
+export default async function Page(){const s=await getSession();if(!s||s.role!=='admin'||s.workspace)return <p>Native owner access required.</p>;return <main style={{padding:32,maxWidth:800}}><h1>Ava & Emma cloud worker</h1><p>The production worker checks HQ every five minutes. HQ must have this two-agent pilot enabled. Your computer can be off.</p><p>Only draft copy and monitoring reports are supported. All outputs go to owner review in HQ. No publishing, messaging, payments, access changes or social schedule edits.</p><RuntimeCheck/><p><a href="https://command.igfventures.com">Return to IGF Ventures HQ</a></p></main>;}

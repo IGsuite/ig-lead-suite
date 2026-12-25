@@ -1,0 +1,3 @@
+'use client';
+import {useState} from 'react';
+export default function RuntimeCheck(){const [busy,setBusy]=useState(false),[result,setResult]=useState('');return <section><button disabled={busy} onClick={async()=>{setBusy(true);setResult('Checking pending tasks…');try{const r=await fetch('/api/agent-runtime/run',{method:'POST'});const v=await r.json();setResult(r.ok?JSON.stringify(v,null,2):v.error);}catch{setResult('Result unconfirmed. Check HQ before retrying.');}finally{setBusy(false);}}}>{busy?'Checking…':'Run up to two pending tasks'}</button><pre style={{whiteSpace:'pre-wrap'}} aria-live="polite">{result}</pre></section>;}

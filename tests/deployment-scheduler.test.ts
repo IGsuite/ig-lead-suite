@@ -13,6 +13,7 @@ test("deployment profiles keep native scheduling separate from the embedded serv
   assert.equal(standard.crons.filter((job: {path: string}) => job.path === "/api/cron/dispatch").length, 1);
   assert.equal(standard.crons.find((job: {path: string}) => job.path === "/api/cron/dispatch").schedule, "* * * * *");
   assert.equal(standard.crons.find((job: {path: string}) => job.path === "/api/cron/connections").schedule, "*/15 * * * *");
+  assert.equal(standard.crons.find((job: {path:string})=>job.path==="/api/cron/agent-pilot").schedule,"*/5 * * * *");
   const handler = "src/app/api/queues/dispatch/route.ts";
   assert.ok(readFileSync(new URL(`../${handler}`, import.meta.url), "utf8").includes("handleCallback"));
   const scheduler = readFileSync(new URL("../src/lib/dispatch-scheduler.ts", import.meta.url), "utf8");
