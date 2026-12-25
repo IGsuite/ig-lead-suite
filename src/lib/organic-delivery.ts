@@ -21,7 +21,7 @@ export function organicDeliveryFindings(entityId:string,posts:(TrackedPost&{plat
  });
 }
 
-export type OrganicResults={metrics:{likes:number|null;comments:number|null;shares:number|null;views:number|null;reach:number|null};checkedAt:string;dated:boolean};
+export type OrganicResults={metrics:{likes:number|null;comments:number|null;shares:number|null;views:number|null;reach:number|null;uniqueViewers?:number|null};checkedAt:string;dated:boolean};
 /** Attach results only by exact scoped provider identity, never by similar text. */
 export function organicResults(post:{platform:string;accountId:string;providerPostId:string|null},provider:{automaticRefreshEnabled:boolean;report:MetaOrganicReport|null}):OrganicResults|null{
  if(!post.providerPostId||!provider.report)return null;

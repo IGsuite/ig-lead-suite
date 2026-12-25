@@ -9,7 +9,7 @@ export const providerPostSchema = z.object({
   id, platform: z.enum(["facebook", "instagram"]), accountId: z.string().regex(/^\d+$/),
   caption: z.string().max(10000), status: z.enum(["scheduled", "published"]),
   scheduledAt: date.nullable(), publishedAt: date.nullable(), permalink: z.string().nullable(),
-  metrics: z.object({ likes: count, comments: count, shares: count, views: count, reach: count }),
+  metrics: z.object({ likes: count, comments: count, shares: count, views: count, reach: count, uniqueViewers: count.optional() }),
   metricsCheckedAt: date.nullable(),
 });
 export type ProviderPost = z.infer<typeof providerPostSchema>;
@@ -20,7 +20,7 @@ export const providerSectionSchema = z.object({
   posts: z.array(providerPostSchema).max(200),
 });
 export const metaOrganicSchema = z.object({
-  entityId: z.string(), checkedAt: date, source: z.literal("meta_direct"), pageId: z.string().regex(/^\d+$/), instagramId: z.string().regex(/^\d+$/).nullable(), instagramInsightsAccess:z.boolean(),
+  entityId: z.string(), checkedAt: date, source: z.literal("meta_direct"), pageId: z.string().regex(/^\d+$/), instagramId: z.string().regex(/^\d+$/).nullable(), instagramInsightsAccess:z.boolean(), facebookInsightsAccess:z.boolean().optional(),
   connection:z.object({binding:metaBindingSchema,snapshot:metaSnapshotSchema,revoked:z.boolean(),lastFailureAt:date.optional()}).optional(),
   facebook: providerSectionSchema, facebookScheduled: providerSectionSchema,
   instagram: providerSectionSchema,
@@ -29,7 +29,7 @@ export type MetaOrganicReport = z.infer<typeof metaOrganicSchema>;
 export const META_ORGANIC_KEY = "internal_meta_organic_snapshot_v1";
 
 class OrganicReadError extends Error { constructor() { super("Meta could not complete this read. Check company permissions and token expiry."); } }
-const emptyMetrics = () => ({ likes: null, comments: null, shares: null, views: null, reach: null });
+const emptyMetrics = () => ({ likes: null, comments: null, shares: null, views: null, reach: null, uniqueViewers: null });
 const timestamp = (value: unknown): string | null => {
   const millis = typeof value === "number" ? value * 1000 : typeof value === "string" ? Date.parse(value) : NaN;
   return Number.isFinite(millis) && millis > 0 ? new Date(millis).toISOString() : null;
@@ -91,7 +91,7 @@ export async function fetchMetaOrganic(stored: MetaStored, fetcher: typeof fetch
       });
       if (!scheduled) await metrics(posts, token);
       const missing=scheduled?0:posts.slice(0,10).filter(p=>!p.metricsCheckedAt).length;
-      return {...success(posts,!!result.paging?.next,scheduled?"Facebook returned these scheduled posts. A missing post is not proof of cancellation.":`Published Facebook posts; engagement reads cover up to 10 recent posts. ${missing?`${missing} engagement reads are unavailable; review Page read access. `:''}Missing values stay unavailable. Facebook reach and views require a separate approved Page insights connection.`),metricsUnavailable:missing};
+      return {...success(posts,!!result.paging?.next,scheduled?"Facebook returned these scheduled posts. A missing post is not proof of cancellation.":`Published Facebook posts; performance reads cover up to 10 recent posts. ${missing?`${missing} performance reads are unavailable; review Page read access. `:''}${verified.permissions.includes('read_insights')?'Page Insights reads views, unique media viewers and reactions. Unique viewers are not Instagram reach.':'Facebook Page Insights needs read_insights access.'} Missing values stay unavailable.`),metricsUnavailable:missing};
     } catch { return failure(scheduled?"Facebook did not permit scheduled-post reads. No schedules were changed.":"Facebook published posts could not refresh. Review the company's Page read access."); }
   }
   async function metrics(posts: ProviderPost[], accessToken: string) {
@@ -100,6 +100,22 @@ export async function fetchMetaOrganic(stored: MetaStored, fetcher: typeof fetch
     for (let offset=0;offset<selected.length;offset+=3) await Promise.all(selected.slice(offset,offset+3).map(async post => {
       try {
         if (post.platform === "facebook") {
+          if(verified.permissions.includes('read_insights')){
+            const names=['post_media_view','post_total_media_view_unique','post_reactions_by_type_total'];
+            const collectInsights=(data:unknown)=>{
+              for(const row of pageSchema.parse(data).data){
+                if(typeof row.id==='string'&&!row.id.startsWith(post.id+'/'))continue;
+                const value=(row.values as Array<{value:unknown}>|undefined)?.[0]?.value??(row.total_value as {value:unknown}|undefined)?.value;
+                if(row.name==='post_media_view')post.metrics.views=metric(value)??post.metrics.views;
+                if(row.name==='post_total_media_view_unique')post.metrics.uniqueViewers=metric(value)??post.metrics.uniqueViewers;
+                if(row.name==='post_reactions_by_type_total'&&value&&typeof value==='object'&&!Array.isArray(value)){
+                  const counts=Object.values(value);if(counts.length&&counts.every(v=>metric(v)!==null))post.metrics.likes=metric(counts.reduce<number>((sum,n)=>sum+(n as number),0))??post.metrics.likes;
+                }
+              }
+            };
+            try{collectInsights(await read(`${post.id}/insights`,accessToken,stored.appSecret,{metric:names.join(','),period:'lifetime'},fetcher));}
+            catch{for(const name of names){try{collectInsights(await read(`${post.id}/insights`,accessToken,stored.appSecret,{metric:name,period:'lifetime'},fetcher));}catch{/* One unsupported metric does not erase other results. */}}}
+          }
           const collect=(row:Record<string,unknown>)=>{
             if(row.id!==post.id)return;
             const value=row as {reactions?:{summary?:{total_count?:unknown}};comments?:{summary?:{total_count?:unknown}};shares?:{count?:unknown}};
@@ -111,7 +127,7 @@ export async function fetchMetaOrganic(stored: MetaStored, fetcher: typeof fetch
           catch{
             // A denied comments edge must not suppress permitted reaction/share counts.
             // Fixed fields and the original exact post ID; never fall back to another account.
-            for(const field of ['reactions.limit(0).summary(true)','comments.limit(0).summary(true)','shares']){
+            if(Object.values(post.metrics).every(v=>v===null))for(const field of ['reactions.limit(0).summary(true)','comments.limit(0).summary(true)','shares']){
               try{collect(await read(post.id,accessToken,stored.appSecret,{fields:`id,${field}`},fetcher));}catch{/* Preserve other permitted counts. */}
             }
           }
@@ -139,7 +155,7 @@ export async function fetchMetaOrganic(stored: MetaStored, fetcher: typeof fetch
     } catch { return failure("Instagram media could not refresh. Review the linked account and read permissions."); }
   }
   const [published,scheduled,ig] = await Promise.all([facebook(false),facebook(true),instagram()]);
-  return metaOrganicSchema.parse({entityId:stored.entityId,checkedAt,source:"meta_direct",pageId,instagramId:verified.instagram?.id??null,instagramInsightsAccess:verified.permissions.includes("instagram_manage_insights"),facebook:published,facebookScheduled:scheduled,instagram:ig});
+  return metaOrganicSchema.parse({entityId:stored.entityId,checkedAt,source:"meta_direct",pageId,instagramId:verified.instagram?.id??null,instagramInsightsAccess:verified.permissions.includes("instagram_manage_insights"),facebookInsightsAccess:verified.permissions.includes('read_insights'),facebook:published,facebookScheduled:scheduled,instagram:ig});
 }
 
 /** Failed checks retain dated evidence, never a fresh healthy status. */
