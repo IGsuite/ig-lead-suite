@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {publicationAttention} from './organic-delivery';
+import {reviewedLinkedInPublication} from './linkedin-publication';
 
 export const organicPostInput = z.object({
   entityId: z.string().regex(/^[a-z0-9_-]{1,100}$/),
@@ -20,7 +21,7 @@ export const organicPostInput = z.object({
   revision: z.number().int().min(0),
 }).strict().superRefine((v, ctx) => {
   if (v.status === "scheduled" && !v.scheduledAt) ctx.addIssue({code:"custom",message:"A scheduled observation needs a publication time"});
-  if (v.status === "published" && (!v.publishedAt || !v.providerPostId)) ctx.addIssue({code:"custom",message:"Published requires provider identity and publication time"});
+  if (v.status === "published" && (!v.providerPostId || (!v.publishedAt && !reviewedLinkedInPublication(v)))) ctx.addIssue({code:"custom",message:"Published requires provider identity and publication time, or a manually reviewed LinkedIn post permalink"});
 });
 
 export type OrganicObservation = z.infer<typeof organicPostInput>;
