@@ -35,6 +35,7 @@ export async function GET(request:Request) {
       alerts:[...rows.filter(p=>p.freshness.needsAttention).map(p=>({id:`organic:${p.id}`,kind:"organic",postId:p.id,observedAt:p.observedAt})),...seoAlerts.map(p=>({...p,kind:"seo"})),...connectionAlerts.map(p=>({...p,kind:"connection"}))],
       links:{posts:`/social?entity=${q}&platform=organic`,reports:`/reports?brandId=${q}`,alerts:"/alerts",metaReport:`/api/integrations/meta?entityId=${q}`,tiktokReport:`/api/integrations/tiktok-report?entityId=${q}`,googleReport:`/api/integrations/google-ads-report?entityId=${q}`,seo:`/social?entity=${q}&platform=seo`},
       provider,canRefresh:!session?.workspace&&isAdminSession(session),
+      platformReporting:{linkedin:{automaticRefreshEnabled:false,detail:"LinkedIn automatic reporting is not connected. Published posts can be manually verified; performance results remain unavailable until approved LinkedIn reporting access and a company-scoped read connection are in place. Meta refresh does not refresh LinkedIn."}},
       publishingEnabled:false,paidAdsEnabled:false,providerReconciliationEnabled:provider.automaticRefreshEnabled&&!!provider.report,
       notice:"Direct provider reads update supported posts and results. Unmatched observations remain manual. No publishing or paid-ad actions run here."});
   } catch {return json({error:"Organic register unavailable. Check the reviewed database migration and matching application releases."},503);}
