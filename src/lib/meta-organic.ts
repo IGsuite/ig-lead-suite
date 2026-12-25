@@ -16,6 +16,7 @@ export type ProviderPost = z.infer<typeof providerPostSchema>;
 export const providerSectionSchema = z.object({
   state: z.enum(["verified", "needs_access", "error", "stale"]), checkedAt: date,
   lastSuccessfulAt: date.nullable(), truncated: z.boolean(), detail: z.string().max(500),
+  metricsUnavailable: z.number().int().nonnegative().max(10).optional(),
   posts: z.array(providerPostSchema).max(200),
 });
 export const metaOrganicSchema = z.object({
@@ -89,7 +90,8 @@ export async function fetchMetaOrganic(stored: MetaStored, fetcher: typeof fetch
         return providerPostSchema.parse({id:postId,platform:"facebook",accountId:pageId,caption:row.message ?? "",status:scheduled?"scheduled":"published",scheduledAt,publishedAt,permalink:permalink(row.permalink_url,"facebook"),metrics:emptyMetrics(),metricsCheckedAt:null});
       });
       if (!scheduled) await metrics(posts, token);
-      return success(posts,!!result.paging?.next,scheduled?"Facebook returned these scheduled posts. A missing post is not proof of cancellation.":"Published Facebook posts; engagement reads are limited to the first 10 posts per check. Unavailable values remain blank.");
+      const missing=scheduled?0:posts.slice(0,10).filter(p=>!p.metricsCheckedAt).length;
+      return {...success(posts,!!result.paging?.next,scheduled?"Facebook returned these scheduled posts. A missing post is not proof of cancellation.":`Published Facebook posts; engagement reads cover up to 10 recent posts. ${missing?`${missing} engagement reads are unavailable; review Page read access. `:''}Missing values stay unavailable. Facebook reach and views require a separate approved Page insights connection.`),metricsUnavailable:missing};
     } catch { return failure(scheduled?"Facebook did not permit scheduled-post reads. No schedules were changed.":"Facebook published posts could not refresh. Review the company's Page read access."); }
   }
   async function metrics(posts: ProviderPost[], accessToken: string) {
@@ -98,9 +100,22 @@ export async function fetchMetaOrganic(stored: MetaStored, fetcher: typeof fetch
     for (let offset=0;offset<selected.length;offset+=3) await Promise.all(selected.slice(offset,offset+3).map(async post => {
       try {
         if (post.platform === "facebook") {
-          const row = await read(post.id,accessToken,stored.appSecret,{fields:"id,reactions.limit(0).summary(true),comments.limit(0).summary(true),shares"},fetcher);
-          if (row.id !== post.id) return;
-          post.metrics.likes = metric(row.reactions?.summary?.total_count); post.metrics.comments = metric(row.comments?.summary?.total_count); post.metrics.shares = metric(row.shares?.count);
+          const collect=(row:Record<string,unknown>)=>{
+            if(row.id!==post.id)return;
+            const value=row as {reactions?:{summary?:{total_count?:unknown}};comments?:{summary?:{total_count?:unknown}};shares?:{count?:unknown}};
+            post.metrics.likes=metric(value.reactions?.summary?.total_count)??post.metrics.likes;
+            post.metrics.comments=metric(value.comments?.summary?.total_count)??post.metrics.comments;
+            post.metrics.shares=metric(value.shares?.count)??post.metrics.shares;
+          };
+          try{collect(await read(post.id,accessToken,stored.appSecret,{fields:"id,reactions.limit(0).summary(true),comments.limit(0).summary(true),shares"},fetcher));}
+          catch{
+            // A denied comments edge must not suppress permitted reaction/share counts.
+            // Fixed fields and the original exact post ID; never fall back to another account.
+            for(const field of ['reactions.limit(0).summary(true)','comments.limit(0).summary(true)','shares']){
+              try{collect(await read(post.id,accessToken,stored.appSecret,{fields:`id,${field}`},fetcher));}catch{/* Preserve other permitted counts. */}
+            }
+          }
+          if(Object.values(post.metrics).every(v=>v===null))return;
         } else {
           if (!verified.permissions.includes("instagram_manage_insights")) return;
           const result = pageSchema.parse(await read(`${post.id}/insights`,stored.accessToken,stored.appSecret,{metric:"views,reach,saved,shares"},fetcher));
@@ -133,6 +148,12 @@ export function retainOrganicEvidence(next: MetaOrganicReport, previous: MetaOrg
   const merged = {...next};
   for (const key of ["facebook","facebookScheduled","instagram"] as const) if (next[key].state !== "verified") merged[key] = {...next[key],posts:previous[key].posts,lastSuccessfulAt:previous[key].lastSuccessfulAt};
   return metaOrganicSchema.parse(merged);
+}
+
+/** Successful publication reads do not establish successful performance reads. */
+export function metaOrganicNeedsAttention(report:MetaOrganicReport){
+  return [report.facebook,report.facebookScheduled,report.instagram].some(s=>s.state!=='verified')||!report.instagramInsightsAccess||
+    (report.facebook.metricsUnavailable??report.facebook.posts.slice(0,10).filter(p=>!p.metricsCheckedAt).length)>0;
 }
 
 type ObservationIdentity = {id:string;platform:string;accountId:string;caption:string;scheduledAt:Date|string|null;providerPostId:string|null;status?:string};
