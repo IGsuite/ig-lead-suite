@@ -15,6 +15,14 @@ test("identities separate companies, accounts and platforms without duplicating 
   assert.equal(organicIdentity(row),organicIdentity({...row}));
   for(const changed of [{entityId:"ahava"},{accountId:"other"},{platform:"facebook" as const}])assert.notEqual(organicIdentity(row),organicIdentity({...row,...changed}));
 });
+
+test('native LinkedIn publication can be recorded without a guessed timestamp, while API evidence remains strict',()=>{
+ const reviewed={...row,platform:'linkedin',status:'published',providerPostId:'7541972451875028995',permalink:'https://www.linkedin.com/feed/update/urn:li:activity:7542008721330196480/'};
+ assert.equal(organicPostInput.safeParse(reviewed).success,true);
+ for(const change of [{permalink:null},{providerPostId:null},{permalink:'https://linkedin.com.attacker.invalid/feed/update/urn:li:activity:7542008721330196480/'},{permalink:'https://www.linkedin.com/company/abstract/'},{evidence:'provider_api'},{platform:'facebook'}]){
+  assert.equal(organicPostInput.safeParse({...reviewed,...change}).success,false);
+ }
+});
 test("manual observations never imply automatic sync; stale and failed observations need attention",()=>{
   const now=Date.parse("2026-12-22T20:00:00Z");
   assert.equal(organicFreshness(row,now).automaticSync,false);
