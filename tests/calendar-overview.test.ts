@@ -38,3 +38,16 @@ test("overview excludes companies absent from the accessible company catalog and
  const items=marketingPlanItems([brands[0]],[entry,{...entry,id:"private",brandId:"other"}],[social],[]);
  assert.equal(items.length,1);assert.equal(items[0].company,"Abstract");assert.equal(JSON.stringify({entry,social}),before);
 });
+
+test('a manually verified LinkedIn publication stays at its planned slot without claiming a publication timestamp',()=>{
+ const post:CalendarOrganicPost={id:'li',platform:'linkedin',program:'Education',campaign:'Compare offers',caption:'Approved caption',status:'published',scheduledAt:'2026-12-24T23:30:00Z',publishedAt:null,providerPostId:'7541972451875028995',permalink:'https://www.linkedin.com/feed/update/urn:li:activity:7542008721330196480/',observedAt:'2026-12-25T00:55:00Z',evidence:'manual_provider_review',freshness:{stale:false,verification:'manual_provider_review',publicationAttention:'unconfirmed'}};
+ const before=JSON.stringify(post),items=organicMarketingPlanItems(brands[0],[post]);
+ assert.equal(items.length,1);assert.equal(items[0].startDate,'2026-12-24');
+ assert.match(items[0].time,/06:30 PM New York · original scheduled slot/);
+ assert.equal(items[0].status,'published · manually verified');
+ assert.match(items[0].detail,/Exact publication time was not supplied/);
+ assert.match(items[0].detail,/not automatic reporting/);
+ assert.doesNotMatch(items[0].detail,/Publication is more than/);
+ assert.equal(JSON.stringify(post),before);
+ assert.equal(organicMarketingPlanItems(brands[0],[{...post,permalink:null}]).length,0);
+});
