@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {fetchMetaOrganic,matchOrganicObservations,retainOrganicEvidence,type ProviderPost} from "../src/lib/meta-organic";
+import {fetchMetaOrganic,matchOrganicObservations,retainOrganicEvidence,metaOrganicNeedsAttention,type ProviderPost} from "../src/lib/meta-organic";
 import {META_BINDINGS,type MetaStored} from "../src/lib/meta-reporting";
 const b=META_BINDINGS.abstract,now=new Date("2026-12-22T20:00:00Z");
 const stored={entityId:"abstract",accessToken:"synthetic-access-token-".repeat(3),appSecret:"a".repeat(32),adAccountId:b.adAccountId,revoked:false,snapshot:{checkedAt:now.toISOString(),expiresAt:"2026-12-26T00:00:00Z",page:{id:b.pageId,name:"Fixture"},instagram:{id:b.instagramId,username:"fixture"},adAccount:null,report:null,permissions:[]}} as MetaStored;
@@ -40,6 +40,35 @@ test("failed sections preserve dated data but never claim a fresh successful che
  assert.equal(retained.instagram.posts.length,1);assert.equal(retained.facebook.state,"verified");
  assert.equal(retainOrganicEvidence({...next,entityId:"ahava"},previous).instagram.posts.length,0);
  assert.equal(retainOrganicEvidence({...next,pageId:"999999999"},previous).instagram.posts.length,0);
+});
+
+test('a denied Facebook comments field does not hide permitted reactions and shares',async()=>{
+ const base=fixture(),calls:string[]=[];
+ const fetcher=(async(input,init)=>{
+  const url=new URL(String(input)),fields=url.searchParams.get('fields')||'';
+  if(url.pathname.endsWith(`/${b.pageId}_11`)){
+   calls.push(fields);
+   if(fields.includes('comments'))return Response.json({error:{message:'private provider error'}},{status:403});
+   if(fields.includes('reactions'))return Response.json({id:`${b.pageId}_11`,reactions:{summary:{total_count:7}}});
+   return Response.json({id:`${b.pageId}_11`,shares:{count:2}});
+  }
+  return base.fetcher(input,init);
+ }) as typeof fetch;
+ const result=await fetchMetaOrganic(stored,fetcher,now),post=result.facebook.posts[0];
+ assert.equal(post.metrics.likes,7);assert.equal(post.metrics.comments,null);assert.equal(post.metrics.shares,2);
+ assert.equal(post.metricsCheckedAt,now.toISOString());assert.equal(calls.length,4);
+ assert.equal(result.facebook.metricsUnavailable,0);assert.equal(metaOrganicNeedsAttention(result),false);
+ assert.equal(JSON.stringify(result).includes('private provider error'),false);
+});
+
+test('all denied Facebook metric reads raise attention without erasing verified publication or inventing zeroes',async()=>{
+ const result=await fetchMetaOrganic(stored,fixture({failure:`/${b.pageId}_11`}).fetcher,now);
+ assert.equal(result.facebook.state,'verified');assert.equal(result.facebook.posts[0].status,'published');
+ assert.equal(result.facebook.posts[0].metricsCheckedAt,null);
+ assert.ok(Object.values(result.facebook.posts[0].metrics).every(v=>v===null));
+ assert.equal(result.facebook.metricsUnavailable,1);assert.equal(metaOrganicNeedsAttention(result),true);
+ assert.match(result.facebook.detail,/engagement reads are unavailable/);
+ assert.equal(JSON.stringify(result).includes(stored.accessToken),false);
 });
 test("wrong-company Facebook post IDs fail closed and provider errors never escape",async()=>{
  const result=await fetchMetaOrganic(stored,fixture({wrongPage:true}).fetcher,now);
