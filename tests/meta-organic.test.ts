@@ -67,8 +67,48 @@ test('all denied Facebook metric reads raise attention without erasing verified 
  assert.equal(result.facebook.posts[0].metricsCheckedAt,null);
  assert.ok(Object.values(result.facebook.posts[0].metrics).every(v=>v===null));
  assert.equal(result.facebook.metricsUnavailable,1);assert.equal(metaOrganicNeedsAttention(result),true);
- assert.match(result.facebook.detail,/engagement reads are unavailable/);
+ assert.match(result.facebook.detail,/performance reads are unavailable/);
  assert.equal(JSON.stringify(result).includes(stored.accessToken),false);
+});
+
+test('Facebook Page Insights reads real views and unique viewers without mislabeling them as Instagram reach',async()=>{
+ const base=fixture({failure:`/${b.pageId}_11`}),paths:string[]=[];
+ const fetcher=(async(input,init)=>{
+  const url=new URL(String(input));paths.push(url.pathname);
+  if(url.pathname.endsWith('/debug_token')){const data=await (await base.fetcher(input,init)).json();data.data.scopes.push('read_insights');return Response.json(data);}
+  if(url.pathname.endsWith(`/${b.pageId}_11/insights`)){
+   assert.equal(init?.method,'GET');assert.equal(url.searchParams.get('period'),'lifetime');
+   return Response.json({data:[{name:'post_media_view',values:[{value:14}]},{name:'post_total_media_view_unique',values:[{value:8}]},{name:'post_reactions_by_type_total',values:[{value:{like:2,love:1}}]}]});
+  }
+  return base.fetcher(input,init);
+ }) as typeof fetch;
+ const report=await fetchMetaOrganic(stored,fetcher,now),post=report.facebook.posts[0];
+ assert.equal(report.facebookInsightsAccess,true);assert.equal(post.metrics.views,14);assert.equal(post.metrics.uniqueViewers,8);
+ assert.equal(post.metrics.reach,null);assert.equal(post.metrics.likes,3);assert.equal(post.metrics.comments,null);
+ assert.equal(post.metricsCheckedAt,now.toISOString());assert.equal(report.facebook.metricsUnavailable,0);
+ assert.equal(paths.filter(p=>p===`/v26.0/${b.pageId}_11`).length,1);
+ assert.equal(metaOrganicNeedsAttention(report),false);
+});
+
+test('unsupported Page metrics remain isolated and no Page insights calls run without the read grant',async()=>{
+ const base=fixture({failure:`/${b.pageId}_11`});let insightCalls=0;
+ const fetcher=(async(input,init)=>{
+  const url=new URL(String(input));
+  if(url.pathname.endsWith('/debug_token')){const data=await (await base.fetcher(input,init)).json();data.data.scopes.push('read_insights');return Response.json(data);}
+  if(url.pathname.endsWith(`/${b.pageId}_11/insights`)){
+   insightCalls++;const name=url.searchParams.get('metric');
+   if(name==='post_media_view')return Response.json({data:[{name,values:[{value:0}]}]});
+   if(name==='post_total_media_view_unique')return Response.json({data:[{name,id:'999999999_11/post_total_media_view_unique/lifetime',values:[{value:999}]}]});
+   return Response.json({error:{message:'private provider response'}},{status:400});
+  }
+  return base.fetcher(input,init);
+ }) as typeof fetch;
+ const report=await fetchMetaOrganic(stored,fetcher,now),post=report.facebook.posts[0];
+ assert.equal(insightCalls,4);assert.equal(post.metrics.views,0);assert.equal(post.metrics.uniqueViewers,null);
+ assert.equal(post.metrics.likes,null);assert.equal(post.metricsCheckedAt,now.toISOString());
+ assert.equal(JSON.stringify(report).includes('private provider response'),false);
+ const original=fixture();await fetchMetaOrganic(stored,original.fetcher,now);
+ assert.equal(original.paths.some(p=>p===`/v26.0/${b.pageId}_11/insights`),false);
 });
 test("wrong-company Facebook post IDs fail closed and provider errors never escape",async()=>{
  const result=await fetchMetaOrganic(stored,fixture({wrongPage:true}).fetcher,now);
