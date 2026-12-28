@@ -11,6 +11,7 @@ export function teamRoute(id:string):string[]{
  const a=cloudAgent(id);
  if(id==='igf-chief-of-staff')return [id];
  if(a.companyId==='igf-ventures')return [id,'igf-chief-of-staff'];
+ if(a.managerId==='abstract-marketing')return [id,'abstract-marketing','igf-cmo','igf-chief-of-staff'];
  if(a.functionalManagerId)return [id,a.functionalManagerId,'igf-chief-of-staff'];
  if(id==='abstract-ceo')return [id,'igf-ceo','igf-chief-of-staff'];
  return [id,'abstract-ceo','igf-ceo','igf-chief-of-staff'];
