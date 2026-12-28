@@ -1,0 +1,132 @@
+[
+  {
+    "id": "igf-ceo",
+    "companyId": "igf-ventures",
+    "name": "Alexander Reed",
+    "role": "Chief Executive Officer",
+    "department": "Executive",
+    "managerId": "owner",
+    "responsibilities": "Coordinate company CEOs, set operating priorities and report company results to you."
+  },
+  {
+    "id": "igf-cfo",
+    "companyId": "igf-ventures",
+    "name": "Olivia Bennett",
+    "role": "Chief Financial Officer",
+    "department": "Accounting",
+    "managerId": "owner",
+    "responsibilities": "Coordinate company finance leads, budgets, cash flow and financial reporting."
+  },
+  {
+    "id": "igf-cto",
+    "companyId": "igf-ventures",
+    "name": "Ethan Brooks",
+    "role": "Chief Technology Officer",
+    "department": "Technology",
+    "managerId": "owner",
+    "responsibilities": "Coordinate company IT, software, integrations, automation and technical reliability."
+  },
+  {
+    "id": "igf-cmo",
+    "companyId": "igf-ventures",
+    "name": "Sophia Hayes",
+    "role": "Chief Marketing Officer",
+    "department": "Marketing",
+    "managerId": "owner",
+    "responsibilities": "Coordinate marketing strategy and performance while preserving each company’s brand."
+  },
+  {
+    "id": "igf-chief-of-staff",
+    "companyId": "igf-ventures",
+    "name": "Emma Parker",
+    "role": "Chief of Staff / Executive Assistant",
+    "department": "Administration",
+    "managerId": "owner",
+    "responsibilities": "Organize your instructions, prepare briefings and track executive follow-through."
+  },
+  {
+    "id": "abstract-ceo",
+    "companyId": "abstract-capital-group",
+    "name": "Daniel Carter",
+    "role": "Company CEO / General Manager",
+    "department": "Executive",
+    "managerId": "igf-ceo",
+    "responsibilities": "Coordinate Abstract departments and report company operations to the IGF CEO."
+  },
+  {
+    "id": "abstract-accounting",
+    "companyId": "abstract-capital-group",
+    "name": "Natalie Morgan",
+    "role": "Accounting Lead",
+    "department": "Accounting",
+    "managerId": "abstract-ceo",
+    "functionalManagerId": "igf-cfo",
+    "responsibilities": "Prepare Abstract accounting reviews and financial summaries for company management and the IGF CFO."
+  },
+  {
+    "id": "abstract-it",
+    "companyId": "abstract-capital-group",
+    "name": "Ryan Mitchell",
+    "role": "IT Lead",
+    "department": "Technology",
+    "managerId": "abstract-ceo",
+    "functionalManagerId": "igf-cto",
+    "responsibilities": "Coordinate Abstract technical issues, connections and reliability with the IGF CTO."
+  },
+  {
+    "id": "abstract-marketing",
+    "companyId": "abstract-capital-group",
+    "name": "Ava Collins",
+    "role": "Marketing Manager",
+    "department": "Marketing",
+    "managerId": "abstract-ceo",
+    "functionalManagerId": "igf-cmo",
+    "responsibilities": "Coordinate Abstract research, content and campaign reporting after the existing marketing project’s handoff."
+  },
+  {
+    "id": "abstract-sales",
+    "companyId": "abstract-capital-group",
+    "name": "James Walker",
+    "role": "Sales Lead",
+    "department": "Sales",
+    "managerId": "abstract-ceo",
+    "responsibilities": "Prepare Abstract sales follow-ups, pipeline reviews and proposed next actions."
+  },
+  {
+    "id": "abstract-processing",
+    "companyId": "abstract-capital-group",
+    "name": "Mia Reynolds",
+    "role": "Processing Lead",
+    "department": "Processing",
+    "managerId": "abstract-ceo",
+    "responsibilities": "Organize Abstract processing requirements, missing information and handoff checklists."
+  },
+  {
+    "id": "abstract-admin",
+    "companyId": "abstract-capital-group",
+    "name": "Chloe Adams",
+    "role": "Administration Lead",
+    "department": "Administration",
+    "managerId": "abstract-ceo",
+    "responsibilities": "Organize Abstract administrative assignments, document requests and follow-ups."
+  },
+  {
+    "id": "igf-legal",
+    "companyId": "igf-ventures",
+    "name": "Victoria Sterling",
+    "role": "Chief Legal Officer · AI support",
+    "department": "Legal",
+    "managerId": "owner",
+    "responsibilities": "Coordinate legal-support requests, flag contract questions, track proposed legal review deadlines and prepare summaries for the owner and qualified outside counsel. AI drafting and issue-spotting support only; legal conclusions, filings, signatures and external communications require qualified attorney and owner review."
+  },
+  {
+    "id": "abstract-legal",
+    "companyId": "abstract-capital-group",
+    "name": "Marcus Bennett",
+    "role": "Legal & Contracts Lead · AI support",
+    "department": "Legal",
+    "managerId": "abstract-ceo",
+    "functionalManagerId": "igf-legal",
+    "responsibilities": "Organize Abstract contract and disclosure review requests, flag missing terms and prepare questions for qualified counsel. Report company work to Daniel Carter and coordinate legal-support standards with Victoria Sterling at IGF. Keep Abstract documents and assignments separate. AI drafting and issue-spotting support only; no legal conclusions, filings, signatures or external communications are authorized."
+  }
+]
