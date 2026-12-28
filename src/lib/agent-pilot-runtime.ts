@@ -10,7 +10,7 @@ type Dependencies={transport:(body:unknown)=>Promise<unknown>;source:()=>Promise
 export async function runPilot(deps:Dependencies){
  const results:{id:string;stage:string;status:string}[]=[];
  for(let i=0;i<2;i++){
-  const raw=await deps.transport({action:'claim',protocol:2,imageReview:1}) as {assignment?:unknown;paused?:boolean;budgetBlocked?:boolean;dailyLimit?:boolean};
+  const raw=await deps.transport({action:'claim',protocol:2,imageReview:1,marketingTeam:1}) as {assignment?:unknown;paused?:boolean;budgetBlocked?:boolean;dailyLimit?:boolean};
   if(!raw.assignment)return {state:raw.paused?'paused':raw.budgetBlocked?'budget_limit':raw.dailyLimit?'daily_limit':'idle',results};
   const job=assignment.parse(raw.assignment);let report:z.infer<typeof pilotReport>|null=null,usage:PilotUsage=null;
   try{

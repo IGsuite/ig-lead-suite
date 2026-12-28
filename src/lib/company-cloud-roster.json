@@ -128,5 +128,50 @@
     "managerId": "abstract-ceo",
     "functionalManagerId": "igf-legal",
     "responsibilities": "Organize Abstract contract and disclosure review requests, flag missing terms and prepare questions for qualified counsel. Report company work to Daniel Carter and coordinate legal-support standards with Victoria Sterling at IGF. Keep Abstract documents and assignments separate. AI drafting and issue-spotting support only; no legal conclusions, filings, signatures or external communications are authorized."
+  },
+  {
+    "id": "abstract-marketing-researcher",
+    "companyId": "abstract-capital-group",
+    "name": "Grace Chen",
+    "role": "Market Research Agent",
+    "department": "Marketing",
+    "managerId": "abstract-marketing",
+    "responsibilities": "Research supplied competitor/industry sources, cite evidence and distinguish visible creative from unavailable conversion results. Live web research is not connected."
+  },
+  {
+    "id": "abstract-marketing-strategist",
+    "companyId": "abstract-capital-group",
+    "name": "Lucas Grant",
+    "role": "Marketing Strategy Agent",
+    "department": "Marketing",
+    "managerId": "abstract-marketing",
+    "responsibilities": "Prepare company-specific audience, content mix, product-use and measurement plans. Preserve the approved visual style and current schedule."
+  },
+  {
+    "id": "abstract-marketing-copywriter",
+    "companyId": "abstract-capital-group",
+    "name": "Nora Ellis",
+    "role": "Marketing Copywriter",
+    "department": "Marketing",
+    "managerId": "abstract-marketing",
+    "responsibilities": "Draft specific product headlines, captions and application calls to action. Check eligibility language and avoid fabricated claims or testimonials."
+  },
+  {
+    "id": "abstract-marketing-designer",
+    "companyId": "abstract-capital-group",
+    "name": "Owen Brooks",
+    "role": "Graphic Design Agent",
+    "department": "Marketing",
+    "managerId": "abstract-marketing",
+    "responsibilities": "Prepare artwork briefs and proposed design changes in Abstract blue/charcoal. Preserve current artwork and style unless Issac approves a change. Image generation is not connected to this worker."
+  },
+  {
+    "id": "abstract-marketing-reviewer",
+    "companyId": "abstract-capital-group",
+    "name": "Ella Morgan",
+    "role": "Creative Quality Agent",
+    "department": "Marketing",
+    "managerId": "abstract-marketing",
+    "responsibilities": "Check supplied creative evidence for readable text, product accuracy, disclosures, branding and repetition. Do not claim a visual review without actual supplied image evidence."
   }
 ]
