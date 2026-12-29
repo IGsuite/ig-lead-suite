@@ -113,7 +113,7 @@
   {
     "id": "igf-legal",
     "companyId": "igf-ventures",
-    "name": "Victoria Sterling",
+    "name": "Victor Sterling",
     "role": "Chief Legal Officer · AI support",
     "department": "Legal",
     "managerId": "owner",
@@ -127,7 +127,7 @@
     "department": "Legal",
     "managerId": "abstract-ceo",
     "functionalManagerId": "igf-legal",
-    "responsibilities": "Organize Abstract contract and disclosure review requests, flag missing terms and prepare questions for qualified counsel. Report company work to Daniel Carter and coordinate legal-support standards with Victoria Sterling at IGF. Keep Abstract documents and assignments separate. AI drafting and issue-spotting support only; no legal conclusions, filings, signatures or external communications are authorized."
+    "responsibilities": "Organize Abstract contract and disclosure review requests, flag missing terms and prepare questions for qualified counsel. Report company work to Daniel Carter and coordinate legal-support standards with Victor Sterling at IGF. Keep Abstract documents and assignments separate. AI drafting and issue-spotting support only; no legal conclusions, filings, signatures or external communications are authorized."
   },
   {
     "id": "abstract-marketing-researcher",
@@ -175,3 +175,4 @@
     "responsibilities": "Check supplied creative evidence for readable text, product accuracy, disclosures, branding and repetition. Do not claim a visual review without actual supplied image evidence."
   }
 ]
+
