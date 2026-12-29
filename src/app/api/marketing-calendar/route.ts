@@ -7,6 +7,7 @@ import { getData } from "@/lib/store";
 import { calendarInput } from "@/lib/marketing-calendar";
 import { saveCalendarDrafts, changeCalendarEntries } from "@/lib/marketing-calendar-store";
 import { wakeDispatcher, sendingEnabled, sendingEntityEnabled, sendingChannelEnabled } from "@/lib/dispatch-scheduler";
+import {canLaunchAbstract} from '@/lib/approved-promotion-proof';
 
 export async function GET(request: Request) {
   const unauthorized = await requireApiSession(); if (unauthorized) return unauthorized;
@@ -56,6 +57,7 @@ export async function POST(request: Request) {
       if (!Array.isArray(body.ids) || body.ids.length < 1 || body.ids.length > 366 || body.ids.some((id:unknown)=>typeof id !== "string")) throw new Error("Select 1–366 calendar entries");
       const selected = await db.marketingCalendarEntry.findMany({where:{id:{in:body.ids}},select:{id:true,brandId:true}});
       if (selected.length !== new Set(body.ids).size || selected.some(row=>!canAccessEntity(session,row.brandId))) return NextResponse.json({error:"Selected calendar entries are outside this company"},{status:403});
+      if(body.action==='approve'&&selected.some(row=>!canLaunchAbstract(session,row.brandId)))return NextResponse.json({error:'Abstract sending approvals belong to Issac.'},{status:403});
       return NextResponse.json(await changeCalendarEntries([...new Set<string>(body.ids)],body.action));
     }
     const parsed = calendarInput.parse(body);

@@ -12,6 +12,8 @@ const SESSION_COOKIE = "sd_session";
  */
 const PUBLIC_PATHS = [
   "/api/release",
+  // Short-lived proof and recorded owner-approved attempt are checked by this exact handler.
+  "/api/creatives/promotions/media",
   // Approved campaign artwork must load in email clients without a CRM session.
   // Keep exact file paths; uploaded files and other CRM assets stay private.
   "/email-assets/abstract/heloc-business-v3.png",

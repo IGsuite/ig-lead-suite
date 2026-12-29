@@ -1,3 +1,4 @@
+import {draftFingerprint} from '../src/lib/campaign-draft';
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
@@ -328,6 +329,17 @@ test("migrated outbox persists real outcomes, deduplicates launch/webhooks, and 
     assert.equal(datedSchedule.max_new_leads_per_day,250);
     assert.equal(datedSchedule.min_time_btw_emails,3);
     assert.deepEqual(datedSchedule.days_of_the_week,[day.getUTCDay()]);
+    // Promotion approvals freeze both contact IDs and their reviewed addresses.
+    delete process.env.SMARTLEAD_API_KEY;delete process.env.INSTANTLY_API_KEY;
+    const promoCampaign=await db.campaign.create({data:{id:'camp-promotion-fixture',brandId:'abstract',name:'Approved email fixture',channel:'email',subject:'Synthetic subject',message:'Synthetic copy',volume:2,throttlePerHour:1,status:'draft',sourceFilter:'promotion-fixture',groupFilter:'all',sendWindowPreset:'any',preferVerified:true,preferUnoffered:false,mode:'own'}});
+    for(let i=0;i<2;i++)await db.lead.create({data:{id:'promotion-contact-'+i,email:'reviewed'+i+'@fixture.invalid',source:'promotion-fixture',groupName:'fixture',purchaseDate:new Date(),costCents:0,offeredEntityIds:[],status:'available',phoneStatus:'invalid',emailStatus:'valid'}});
+    const approval={expectedFingerprint:await draftFingerprint(mapCampaign(promoCampaign)),leadIds:['promotion-contact-0','promotion-contact-1'],leadEmails:{'promotion-contact-0':'reviewed0@fixture.invalid','promotion-contact-1':'reviewed1@fixture.invalid'}};
+    await db.lead.update({where:{id:'promotion-contact-1'},data:{email:'changed@example.invalid'}});
+    await enqueueCampaign(promoCampaign.id,approval);
+    const promotionJobs=await db.sendJob.findMany({where:{campaignId:promoCampaign.id}});assert.equal(promotionJobs.length,1);assert.equal(promotionJobs[0].leadId,'promotion-contact-0');
+    await db.campaign.update({where:{id:promoCampaign.id},data:{message:'Changed after approval'}});
+    await assert.rejects(enqueueCampaign(promoCampaign.id,approval),/approved promotion changed/);
+    assert.equal(await db.sendJob.count({where:{campaignId:promoCampaign.id}}),1);
   } finally {
     globalThis.fetch = originalFetch;
     await db.$disconnect();

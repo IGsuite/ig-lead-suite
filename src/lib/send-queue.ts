@@ -17,15 +17,17 @@ import { recordDeliveryAlert } from "@/lib/delivery-alerts";
 import type { Brand, Campaign, Lead } from "@/lib/types";
 import type { LaunchResult } from "@/lib/neon-store-shared";
 import type { Prisma } from "@/generated/prisma/client";
+import {draftFingerprint} from './campaign-draft';
 
 type JobPayload = { campaign: Campaign; brand: Brand; lead: Lead; providerCampaignId?: string };
 
 /** One immutable outbox row per campaign/contact. No provider calls in transactions. */
-export async function enqueueCampaign(id: string): Promise<LaunchResult | null> {
+export async function enqueueCampaign(id: string, approval?:{expectedFingerprint:string;leadIds:string[];leadEmails:Record<string,string>}): Promise<LaunchResult | null> {
   await ensureSeeded();
   const db = getPrisma();
   const initial = await db.campaign.findUnique({ where: { id } });
   if (!initial) return null;
+  if(approval&&(initial.brandId!=='abstract'||initial.channel!=='email'||await draftFingerprint(mapCampaign(initial))!==approval.expectedFingerprint||!isWithinSendWindow(mapCampaign(initial))))throw Error('The approved promotion changed or is outside its sending window. Review again.');
   if (calendarOnly(mapCampaign(initial))) return {campaign:mapCampaign(initial),deferred:true,reason:"calendar_only"};
   if (initial.sourceFilter === AUDIENCE_NOT_SELECTED) throw new Error("Choose and save a lead source before launching this campaign.");
   if (!await calendarRunAllowed(id)) return {campaign:mapCampaign(initial),deferred:true,reason:"calendar_not_active"};
@@ -42,7 +44,7 @@ export async function enqueueCampaign(id: string): Promise<LaunchResult | null> 
     const reservations = await db.sendJob.findMany({ where: { channel: "email", status: { in: ["queued", "processing", "uncertain"] } }, select: { leadId: true } });
     const reservedIds = new Set(reservations.map(j => j.leadId));
     const reserved = new Set(data.leads.filter(l=>reservedIds.has(l.id)).map(l=>audienceContactKey(l,"email")));
-    const pick = selectLeadsForSend({ leads: data.leads.filter(l => !reserved.has(audienceContactKey(l,"email"))), sendEvents: data.sendEvents || [],
+    const pick = selectLeadsForSend({ leads: data.leads.filter(l => (!approval||approval.leadIds.includes(l.id)&&approval.leadEmails[l.id]===l.email?.trim().toLowerCase())&&!reserved.has(audienceContactKey(l,"email"))), sendEvents: data.sendEvents || [],
       entityId: campaign.brandId, channel: campaign.channel, volume: campaign.volume, mode: campaign.mode,
       messageFingerprint: messageFingerprint(campaign.channel, campaign.message, campaign.subject), sourceFilter: campaign.sourceFilter,
       groupFilter: campaign.groupFilter, preferVerified: campaign.preferVerified, preferUnoffered: campaign.preferUnoffered, poolCursor: data.rotation.poolCursor,
@@ -54,6 +56,7 @@ export async function enqueueCampaign(id: string): Promise<LaunchResult | null> 
     const row = await tx.campaign.findUnique({ where: { id } });
     if (!row) return null;
     const campaign = mapCampaign(row);
+    if(approval&&(campaign.brandId!=='abstract'||campaign.channel!=='email'||await draftFingerprint(campaign)!==approval.expectedFingerprint||!isWithinSendWindow(campaign)))throw Error('The approved promotion changed or is outside its sending window. Review again.');
     if (calendarOnly(campaign)) return {campaign,deferred:true,reason:"calendar_only"};
     if (campaign.sourceFilter === AUDIENCE_NOT_SELECTED) throw new Error("Choose and save a lead source before launching this campaign.");
     if (id.startsWith("camp-calendar-")) {
@@ -102,7 +105,7 @@ export async function enqueueCampaign(id: string): Promise<LaunchResult | null> 
     const reserved = new Set(leads.filter(l=>reservedIds.has(l.id)).map(l=>audienceContactKey(l,campaign.channel)));
     const settings = await tx.platformSettings.findUniqueOrThrow({ where: { id: "default" } });
     const rotation = mapRotation(settings, [brand]);
-    const pick = selectLeadsForSend({ leads: leads.map(mapLead).filter(l => !reserved.has(audienceContactKey(l,campaign.channel))), sendEvents: events.map(mapLeadSendEvent), entityId: campaign.brandId,
+    const pick = selectLeadsForSend({ leads: leads.map(mapLead).filter(l => (!approval||approval.leadIds.includes(l.id)&&approval.leadEmails[l.id]===l.email?.trim().toLowerCase())&&!reserved.has(audienceContactKey(l,campaign.channel))), sendEvents: events.map(mapLeadSendEvent), entityId: campaign.brandId,
       channel: campaign.channel, volume: campaign.volume, mode: campaign.mode, messageFingerprint: messageFingerprint(campaign.channel, campaign.message, campaign.subject),
       sourceFilter: campaign.sourceFilter, groupFilter: campaign.groupFilter, preferVerified: campaign.preferVerified, preferUnoffered: campaign.preferUnoffered, poolCursor: rotation.poolCursor,
       excludedContactKeys:await calendarUsedContacts(tx,id,leads.map(mapLead),campaign.channel) });
