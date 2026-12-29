@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes,randomUUID} from 'node:crypto';
+import {readFile,readdir} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+import {PGLiteSocketServer} from '@electric-sql/pglite-socket';
+import {Pool} from 'pg';
+import sharp from 'sharp';
+import {getPrisma} from '../src/lib/db';
+import {writeAdAssetFile,deleteAdAssetFile} from '../src/lib/ad-assets-fs';
+import {encryptAccountPassword} from '../src/lib/account-vault';
+import {META_BINDINGS,META_CREDENTIAL_KEY} from '../src/lib/meta-reporting';
+import {preparePromotion,executePromotion,promotionResult,promotionMedia} from '../src/lib/approved-promotion-service';
+import type {PromotionContent} from '../src/lib/approved-promotion-contract';
+
+test('migrated promotion journal sends once, stops uncertain writes and preserves existing schedules',{timeout:90000},async()=>{
+ Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:'postgresql://postgres@127.0.0.1:55453/postgres',AUTH_SECRET:'synthetic-promotion-signing-key-only-1234567890',ACCOUNT_VAULT_KEY:randomBytes(32).toString('base64')});
+ delete process.env.VERCEL;delete process.env.BLOB_READ_WRITE_TOKEN;
+ const pg=await PGlite.create();
+ for(const migration of (await readdir('prisma/migrations')).filter(n=>/^\d/.test(n)).sort())await pg.exec(await readFile(`prisma/migrations/${migration}/migration.sql`,'utf8'));
+ const server=new PGLiteSocketServer({db:pg,host:'127.0.0.1',port:55453});await server.start();
+ const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:false,max:2});(globalThis as unknown as {pgPool:Pool}).pgPool=pool;
+ const db=getPrisma(),originalFetch=globalThis.fetch,owner={id:'owner@example.invalid',owner:true,canWrite:true};let file:string|undefined,calls=0,uncertain=false;
+ const future=new Date('2027-01-03T15:00:00Z');
+ try{
+  await db.entity.create({data:{id:'abstract',name:'Abstract fixture',shortName:'Abstract',focus:'Fixture',programs:[],domain:'example.invalid',sendingSubdomain:'example.invalid',websiteUrl:'https://example.invalid',crm:'fixture',status:'active',phoneNumbers:[],tenDlcStatus:'fixture',emailAuthStatus:'fixture'}});
+  const snapshot={checkedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+3600000).toISOString(),page:{id:META_BINDINGS.abstract.pageId,name:'Abstract fixture'},instagram:{id:META_BINDINGS.abstract.instagramId,username:'abstractcapitalgroup'},adAccount:null,report:null,permissions:['pages_manage_posts','instagram_content_publish']};
+  await db.companyAccountCredential.create({data:{id:'fixture-meta',entityId:'abstract',key:META_CREDENTIAL_KEY,updatedBy:owner.id,encryptedValue:encryptAccountPassword(JSON.stringify({entityId:'abstract',accessToken:'synthetic-never-live',appSecret:'synthetic-never-live',snapshot,revoked:false}),'abstract',META_CREDENTIAL_KEY)}});
+  const png=await sharp({create:{width:800,height:1000,channels:3,background:'#143b69'}}).png().toBuffer();
+  const saved=await writeAdAssetFile({brandId:'abstract',originalName:'synthetic-promotion.png',buffer:png});file=saved.storagePath;
+  await db.adAsset.create({data:{id:'fixture-image',brandId:'abstract',name:'Synthetic image',originalName:'synthetic.png',mimeType:'image/png',sizeBytes:saved.sizeBytes,storagePath:saved.storagePath}});
+  await db.organicPost.create({data:{id:'existing-schedule',entityId:'abstract',creativeId:'old',platform:'facebook',accountId:META_BINDINGS.abstract.pageId,program:'Existing',campaign:'Existing',caption:'Never change me',assetIds:[],status:'scheduled',scheduledAt:future,observedAt:new Date(),evidence:'fixture'}});
+  const content:PromotionContent={companyId:'abstract-capital-group',channel:'facebook',title:'Unsent synthetic fixture',text:'Synthetic approved copy',subject:'',assetId:'fixture-image',audienceTemplateId:null,volume:1,sourceTaskId:null};
+  globalThis.fetch=async(url,init)=>{assert.equal(new URL(String(url)).origin,'https://graph.facebook.com');if(init?.method==='GET')return Response.json({access_token:'synthetic-page-token'});calls++;if(uncertain)throw Error('Synthetic dropped response');return Response.json({id:'123456789',post_id:'102579522502024_987654321'});};
+  const id=randomUUID(),preview=await preparePromotion(id,content),request={id,attemptId:randomUUID(),digest:preview.digest,seal:preview.seal};
+  assert.equal(calls,0);
+  await assert.rejects(executePromotion({...owner,owner:false},request));assert.equal(calls,0);
+  const first=await executePromotion(owner,request);assert.equal(first.state,'published');assert.equal(calls,1);
+  const replay=await executePromotion(owner,request);assert.equal(replay.state,'published');assert.equal(calls,1);
+  await assert.rejects(executePromotion(owner,{...request,attemptId:randomUUID()}));assert.equal(calls,1);
+  assert.equal(await db.marketingStudioEvent.count({where:{action:'promotion_attempt'}}),1);
+  assert.equal((await promotionResult(id))?.providerPostId,'102579522502024_987654321');assert.equal(calls,1);
+  await assert.rejects(promotionMedia('invalid-proof'));
+  const staleId=randomUUID(),stale=await preparePromotion(staleId,content);
+  await db.companyAccountCredential.update({where:{id:'fixture-meta'},data:{revision:{increment:1}}});
+  await assert.rejects(executePromotion(owner,{id:staleId,attemptId:randomUUID(),digest:stale.digest,seal:stale.seal}),/connection or image changed/);
+  assert.equal(await db.marketingStudioEvent.count({where:{id:'promotion-attempt:'+staleId}}),0);assert.equal(calls,1);
+  const uncertainId=randomUUID(),uncertainPreview=await preparePromotion(uncertainId,content),uncertainRequest={id:uncertainId,attemptId:randomUUID(),digest:uncertainPreview.digest,seal:uncertainPreview.seal};uncertain=true;
+  assert.equal((await executePromotion(owner,uncertainRequest)).state,'uncertain');assert.equal(calls,2);
+  assert.equal((await executePromotion(owner,uncertainRequest)).state,'uncertain');assert.equal(calls,2);
+  const unchanged=await db.organicPost.findUniqueOrThrow({where:{id:'existing-schedule'}});assert.equal(unchanged.caption,'Never change me');assert.equal(unchanged.scheduledAt?.toISOString(),future.toISOString());assert.equal(unchanged.status,'scheduled');
+  assert.equal(await db.organicPost.count({where:{id:{startsWith:'promotion-'}}}),1);
+  assert.equal(await db.sendJob.count(),0);
+ }finally{globalThis.fetch=originalFetch;if(file)await deleteAdAssetFile(file);await db.$disconnect();await pool.end();await server.stop();await pg.close();}
+});

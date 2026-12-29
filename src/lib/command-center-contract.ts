@@ -4,7 +4,7 @@ export const WORKSPACE_BASE = "/marketing/workspace";
 export const CONTEXT_HEADER = "x-igf-workspace-context";
 /** Native provider credentials are outside the general embedded action surface. */
 export function nativeWorkspaceRequestAllowed(path:string,method:string){
-  return path === "/api/providers/company-readiness" && method === "GET";
+  return path === "/api/providers/company-readiness" && method === "GET" || path === '/api/creatives/promotions' && ['GET','POST'].includes(method);
 }
 export type WorkspaceGrant = {
   v: 1;

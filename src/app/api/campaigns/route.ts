@@ -19,6 +19,7 @@ import { validatePrograms } from "@/lib/programs";
 import { mapCampaign } from "@/lib/mappers";
 import { draftFields, draftFingerprint } from "@/lib/campaign-draft";
 import { getPrisma } from "@/lib/db";
+import {canLaunchAbstract} from '@/lib/approved-promotion-proof';
 
 export const maxDuration = 300;
 
@@ -111,6 +112,7 @@ export async function POST(request: Request) {
     if (!existing) {
       return NextResponse.json({ error: "Campaign not found" }, { status: 404 });
     }
+    if(!canLaunchAbstract(session,existing.brandId))return NextResponse.json({error:'Abstract campaign sending requires Issac’s approval.'},{status:403});
     const gate = assertEntityAccess(session, existing.brandId);
     if (!gate.ok) {
       return NextResponse.json({ error: gate.error }, { status: gate.status });
