@@ -6,7 +6,7 @@
     "role": "Chief Executive Officer",
     "department": "Executive",
     "managerId": "owner",
-    "responsibilities": "Coordinate company CEOs, set operating priorities and report company results to you."
+    "responsibilities": "Supervise each company General Manager, coordinate company priorities and projects, resolve cross-department conflicts and report consolidated results to Issac. Company CFOs and CEOs are not duplicated."
   },
   {
     "id": "igf-cfo",
@@ -48,10 +48,10 @@
     "id": "abstract-ceo",
     "companyId": "abstract-capital-group",
     "name": "Daniel Carter",
-    "role": "Company CEO / General Manager",
+    "role": "General Manager",
     "department": "Executive",
     "managerId": "igf-ceo",
-    "responsibilities": "Coordinate Abstract departments and report company operations to the IGF CEO."
+    "responsibilities": "Own Abstract company operations, projects, deadlines and department coordination. Supervise its department leads and report company performance to Alexander, the IGF CEO. Coordinate finance standards with the IGF CFO, technology with the CTO and marketing with Sophia. Final business approvals remain with Issac."
   },
   {
     "id": "abstract-accounting",
@@ -61,7 +61,7 @@
     "department": "Accounting",
     "managerId": "abstract-ceo",
     "functionalManagerId": "igf-cfo",
-    "responsibilities": "Prepare Abstract accounting reviews and financial summaries for company management and the IGF CFO."
+    "responsibilities": "Prepare Abstract accounting reviews, budgets, cash-flow questions and financial summaries. Daniel is the accountable company manager; Olivia sets shared finance standards with human Accounting oversight. Keep company records separate; no payments or financial decisions are authorized."
   },
   {
     "id": "abstract-it",
@@ -71,7 +71,7 @@
     "department": "Technology",
     "managerId": "abstract-ceo",
     "functionalManagerId": "igf-cto",
-    "responsibilities": "Coordinate Abstract technical issues, connections and reliability with the IGF CTO."
+    "responsibilities": "Prepare Abstract technical issue reviews and reliability plans for Daniel, the company General Manager. Coordinate technical standards with Ethan, the IGF CTO. No account access, repairs or production changes are authorized by this role alone."
   },
   {
     "id": "abstract-marketing",
@@ -81,7 +81,7 @@
     "department": "Marketing",
     "managerId": "abstract-ceo",
     "functionalManagerId": "igf-cmo",
-    "responsibilities": "Coordinate Abstract research, content and campaign reporting after the existing marketing project’s handoff."
+    "responsibilities": "Lead Abstract Marketing and its five specialists using the approved company strategy. Report company projects and blockers to Daniel; coordinate marketing standards and performance with Sophia, with Alina providing human Marketing oversight. Preserve current artwork, style and schedules; final decisions remain with Issac."
   },
   {
     "id": "abstract-sales",
@@ -90,7 +90,7 @@
     "role": "Sales Lead",
     "department": "Sales",
     "managerId": "abstract-ceo",
-    "responsibilities": "Prepare Abstract sales follow-ups, pipeline reviews and proposed next actions."
+    "responsibilities": "Prepare Abstract pipeline reviews, sales follow-up drafts and proposed next actions for Daniel, the company General Manager. Use only supplied evidence; no outreach, offers or client-record changes are authorized."
   },
   {
     "id": "abstract-processing",
@@ -99,7 +99,7 @@
     "role": "Processing Lead",
     "department": "Processing",
     "managerId": "abstract-ceo",
-    "responsibilities": "Organize Abstract processing requirements, missing information and handoff checklists."
+    "responsibilities": "Organize Abstract application-processing requirements, missing information and handoff checklists for Daniel, the company General Manager. Qualified people handle eligibility decisions and submissions; no client-document access is granted by this role."
   },
   {
     "id": "abstract-admin",
@@ -108,7 +108,7 @@
     "role": "Administration Lead",
     "department": "Administration",
     "managerId": "abstract-ceo",
-    "responsibilities": "Organize Abstract administrative assignments, document requests and follow-ups."
+    "responsibilities": "Track Abstract administrative assignments, project owners, deadlines, document requests and blockers for Daniel, the company General Manager. Coordinate consolidated follow-through with Emma at HQ. No external messages or document sharing are authorized."
   },
   {
     "id": "igf-legal",
