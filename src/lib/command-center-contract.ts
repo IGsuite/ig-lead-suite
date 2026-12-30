@@ -1,9 +1,11 @@
+import {parseAgentWakePath} from './agent-fast-target';
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const WORKSPACE_BASE = "/marketing/workspace";
 export const CONTEXT_HEADER = "x-igf-workspace-context";
 /** Native provider credentials are outside the general embedded action surface. */
 export function nativeWorkspaceRequestAllowed(path:string,method:string){
+  if(method==='POST'&&parseAgentWakePath(path))return true;
   return path === "/api/providers/company-readiness" && method === "GET" || path === '/api/creatives/promotions' && ['GET','POST'].includes(method);
 }
 export type WorkspaceGrant = {
@@ -65,6 +67,7 @@ export function workspaceRequestAllowed(grant: WorkspaceGrant, path: string, met
   if (path.includes("\\") || /%(?:2f|5c|2e|25)/i.test(path) || path.includes("//")) return false;
   if (!["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"].includes(method)) return false;
   if (!["GET", "HEAD"].includes(method) && !grant.canWrite) return false;
+  const fastTarget=parseAgentWakePath(path);if(fastTarget)return method==='POST'&&grant.owner&&grant.canWrite&&grant.entityId===fastTarget.companyId;
   if (/^\/(?:_next|email-assets)\//.test(path) || path === "/favicon.ico" || path === "/sample-leads.csv") return ["GET", "HEAD"].includes(method);
   if (!path.startsWith("/api/")) {
     if (/^\/(?:login|users|settings|company-setup|subscriptions)(?:\/|$)/.test(path)) return false;
