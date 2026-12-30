@@ -1,0 +1,66 @@
+/* Common readability across leads, applications, reporting, marketing and inboxes. */
+@media screen {
+  .suite-workspace {font-size:15px;line-height:1.7}
+  .suite-workspace main {min-width:0}
+  .suite-workspace :is(h1,h2,h3,h4,[data-slot=card-title]) {
+    font-weight:750;
+    line-height:1.4;
+    overflow-wrap:anywhere;
+    white-space:normal;
+    text-wrap:pretty;
+  }
+  .suite-workspace :is(p,li,dd,label) {line-height:1.75;overflow-wrap:anywhere}
+  .suite-workspace :is(label,[data-slot=label]) {font-weight:650;line-height:1.6}
+  .suite-workspace main :is(.truncate,[class*="line-clamp-"]) {
+    overflow:visible;
+    text-overflow:clip;
+    white-space:normal;
+    -webkit-line-clamp:unset;
+    -webkit-box-orient:initial;
+    overflow-wrap:anywhere;
+  }
+  .suite-workspace [data-slot=card] {min-width:0;gap:24px}
+  .suite-workspace [data-slot=card-header] {gap:12px;padding-bottom:8px}
+  .suite-workspace [data-slot=card-title] {font-size:18px}
+  .suite-workspace [data-slot=card-description] {font-size:14px;line-height:1.75}
+  .suite-workspace [data-slot=card-content] {min-width:0}
+  .suite-workspace [data-slot=button]:not(:has(>.sr-only)):has(svg:only-child) {flex:none}
+  .suite-workspace [data-slot=button]:not(:has(svg:only-child)) {
+    min-height:40px;
+    height:auto;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    font-weight:650;
+    line-height:1.5;
+    padding-block:10px;
+  }
+  .suite-workspace :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,[data-slot=select-trigger]) {
+    min-height:44px;
+    height:auto;
+    font-size:15px;
+    line-height:1.5;
+    max-width:100%;
+    min-width:0;
+  }
+  .suite-workspace :is(textarea,[data-slot=textarea]) {font-size:15px;line-height:1.75;resize:vertical;padding:12px 14px}
+  .suite-workspace [data-slot=select-trigger] {white-space:normal}
+  .suite-workspace [data-slot=select-value] {white-space:normal;-webkit-line-clamp:unset;overflow-wrap:anywhere}
+  .suite-workspace [data-slot=tabs-list] {height:auto;flex-wrap:wrap;justify-content:flex-start;gap:8px;padding:6px;max-width:100%}
+  .suite-workspace [data-slot=tabs-trigger] {min-height:42px;height:auto;flex:0 1 auto;white-space:normal;padding:10px 14px;font-weight:650;line-height:1.5;overflow-wrap:anywhere}
+  .suite-workspace :is(th,td) {font-size:14px;line-height:1.65;vertical-align:top;padding-block:16px}
+  .suite-workspace th {font-weight:700}
+  .suite-page-header>div:first-child {flex-basis:360px}
+  .suite-page-header>div:last-child {max-width:100%}
+  /* Portalled dialogs are outside AppShell, so use their shared semantic slots. */
+  [data-slot=dialog-content] {max-height:90dvh;overflow-y:auto;scrollbar-gutter:stable;gap:24px;padding:28px;overflow-wrap:anywhere}
+  [data-slot=dialog-title] {font-size:22px;font-weight:750;line-height:1.4;padding-right:32px;white-space:normal}
+  [data-slot=dialog-description] {font-size:14px;line-height:1.75}
+  [data-slot=dialog-footer] {gap:12px;flex-wrap:wrap}
+  [data-slot=dialog-content] :is(label,[data-slot=label]) {font-size:14px;font-weight:650;line-height:1.6}
+  [data-slot=dialog-content] textarea {font-size:15px;line-height:1.75}
+}
+@media screen and (max-width:640px) {
+  .suite-workspace [data-slot=tabs-trigger] {flex:1 1 140px}
+  .suite-page-header>div:first-child {flex-basis:100%}
+  [data-slot=dialog-content] {padding:22px;max-height:92dvh}
+}

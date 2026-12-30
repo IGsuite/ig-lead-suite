@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@/lib/brand";
 import "./globals.css";
 import "./company-appearance.css";
+import "./interface-clarity.css";
 import { ThemePreferencesProvider } from "@/components/theme-preferences";
 
 const sans = Figtree({
