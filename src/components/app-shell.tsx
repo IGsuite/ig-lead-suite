@@ -20,7 +20,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const {company}=useCompanyAppearance();
 
   return (
-    <div className="flex min-h-screen bg-[color:var(--canvas)] text-[color:var(--ink)]">
+    <div className="suite-workspace flex min-h-screen bg-[color:var(--canvas)] text-[color:var(--ink)]">
       <Suspense fallback={null}><CompanyRouteObserver/></Suspense>
       <div className="hidden lg:block">
         <div className="sticky top-0 h-screen">
