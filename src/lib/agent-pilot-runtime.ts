@@ -17,7 +17,13 @@ export async function runPilot(deps:Dependencies,target?:FastAgentTarget){
   const job=assignment.parse(raw.assignment);let report:z.infer<typeof pilotReport>|null=null,usage:PilotUsage=null;
   try{
    if(target&&(job.rootId!==target.rootId||cloudAgent(job.chain[0]||job.stage).companyId!==target.companyId))throw Error('Claim does not match the authorized chat request.');
-   const source=job.stage==='ava'&&job.mode==='reporting'?await deps.source():null;
+   // Only Abstract's marketing lead receives the existing secret-free reporting
+   // projection. Fixed IGF review steps receive the saved summary, never raw data.
+   const canReadMarketing=job.companyId==='abstract-capital-group'&&(
+    job.stage==='ava'&&job.mode==='reporting'||
+    job.stage==='abstract-marketing'&&job.mode==='assignment'&&job.step===0&&!job.creativeReview
+   );
+   const source=canReadMarketing?await deps.source().catch(()=>({company:'Abstract Capital Group',state:'unavailable',detail:'Read-only reporting evidence could not be loaded. Do not infer healthy status, failures or zero metrics. Report this access gap for Issac.'})):null;
    const prompt=JSON.stringify({companyId:job.companyId,stage:job.stage,title:job.title,brief:job.brief,...(job.creativeReview?{creativeReview:job.creativeReview}:{}),source});
    if(Buffer.byteLength(prompt,'utf8')>16000)throw Error('Input limit');
    const out=await deps.model(prompt,job);
