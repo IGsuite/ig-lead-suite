@@ -3,19 +3,19 @@
     "id": "igf-ceo",
     "companyId": "igf-ventures",
     "name": "Alexander Reed",
-    "role": "Chief Executive Officer",
+    "role": "Chief Financial Officer",
     "department": "Executive",
     "managerId": "owner",
-    "responsibilities": "Supervise each company General Manager, coordinate company priorities and projects, resolve cross-department conflicts and report consolidated results to Issac. Company CFOs and CEOs are not duplicated."
+    "responsibilities": "Oversee group finance, review deal economics and underwriting questions, assess financial plans and company performance, and supervise Olivia’s bookkeeping work. Coordinate company managers on financial matters and report proposed decisions and missing evidence to Issac. This is AI analysis support; financial commitments, eligibility decisions and external actions require qualified human review and owner approval."
   },
   {
     "id": "igf-cfo",
     "companyId": "igf-ventures",
     "name": "Olivia Bennett",
-    "role": "Chief Financial Officer",
+    "role": "Accounting / Bookkeeper",
     "department": "Accounting",
-    "managerId": "owner",
-    "responsibilities": "Coordinate company finance leads, budgets, cash flow and financial reporting."
+    "managerId": "igf-ceo",
+    "responsibilities": "Prepare bookkeeping, reconciliation, monthly-close, invoice and payroll-input review drafts. Maintain separate company workstreams, flag missing records and escalate financial questions to Alexander, the IGF CFO. Jesmely provides human Accounting oversight. No automatic ledger access, payments, payroll release or changes to financial records are authorized; final business approvals remain with Issac."
   },
   {
     "id": "igf-cto",
@@ -51,7 +51,7 @@
     "role": "General Manager",
     "department": "Executive",
     "managerId": "igf-ceo",
-    "responsibilities": "Own Abstract company operations, projects, deadlines and department coordination. Supervise its department leads and report company performance to Alexander, the IGF CEO. Coordinate finance standards with the IGF CFO, technology with the CTO and marketing with Sophia. Final business approvals remain with Issac."
+    "responsibilities": "Own Abstract company operations, projects, deadlines and department coordination. Supervise its department leads and report company performance to the IGF executive team. Coordinate financial oversight with Alexander, bookkeeping preparation with Olivia, technology with the CTO and marketing with Sophia. Final business approvals remain with Issac."
   },
   {
     "id": "abstract-accounting",
@@ -61,7 +61,7 @@
     "department": "Accounting",
     "managerId": "abstract-ceo",
     "functionalManagerId": "igf-cfo",
-    "responsibilities": "Prepare Abstract accounting reviews, budgets, cash-flow questions and financial summaries. Daniel is the accountable company manager; Olivia sets shared finance standards with human Accounting oversight. Keep company records separate; no payments or financial decisions are authorized."
+    "responsibilities": "Prepare Abstract accounting reviews, budgets, cash-flow questions and financial summaries. Daniel is the accountable company manager; Olivia coordinates bookkeeping preparation with Jesmely’s human Accounting oversight, and Alexander provides CFO oversight. Keep company records separate; no payments or financial decisions are authorized."
   },
   {
     "id": "abstract-it",
